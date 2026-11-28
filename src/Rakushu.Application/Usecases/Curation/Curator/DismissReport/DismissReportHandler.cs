@@ -111,8 +111,22 @@ internal sealed class DismissReportHandler : IRequestHandler<DismissReportComman
 					return Result.Failure(ReportErrors.LearningUnitAlreadyUpdatedCannotDismiss);
 			}
 
+			var previousSnapshot = CurationContextHelper.ResolveCanonicalSnapshot(report);
+			var resolvedSnapshotJson = await CurationContextHelper.CaptureLiveTargetSnapshotAsync(
+				report.TargetType,
+				report.TargetId,
+				report.Category,
+				report.StartCharIndex,
+				report.EndCharIndex,
+				previousSnapshot,
+				_bankQuestionRepository,
+				_transcriptRepository,
+				_learningUnitRepository,
+				captureRemovedMarker: true,
+				cancellationToken);
+
 			var now = _systemClock.UtcNow;
-			report.Dismiss(request.Reason, now);
+			report.Dismiss(request.Reason, now, resolvedSnapshotJson);
 
 			var categoryAggregator = await _issueCategoryRepository.GetByTargetAndCategoryAsync(
 				report.TargetType,

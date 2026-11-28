@@ -16,6 +16,12 @@ public interface IReportRepository : IBaseRepository<Report, ReportId>
 		int? endCharIndex = null,
 		CancellationToken cancellationToken = default);
 
+	Task<IReadOnlyList<Report>> GetPendingReportsByTargetAsync(
+		TargetType targetType,
+		Guid targetId,
+		ReportId excludeReportId,
+		CancellationToken cancellationToken = default);
+
 	Task<(IReadOnlyList<Report> Items, int TotalCount)> GetReportsAsync(
 		ReportStatus? statusFilter,
 		TargetType? targetTypeFilter,

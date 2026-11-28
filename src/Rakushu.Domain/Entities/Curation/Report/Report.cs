@@ -12,6 +12,7 @@ public sealed class Report : AggregateRoot<ReportId>
 	public ReportStatus Status { get; private set; } = ReportStatus.Pending;
 	public string? CuratorNotes { get; private set; }
 	public string? TargetSnapshot { get; private set; }
+	public string? ResolvedSnapshot { get; private set; }
 	public int? StartCharIndex { get; private set; }
 	public int? EndCharIndex { get; private set; }
 	public DateTimeOffset? ResolvedAt { get; private set; }
@@ -52,24 +53,50 @@ public sealed class Report : AggregateRoot<ReportId>
 		});
 	}
 
-	public void MarkInReview(DateTimeOffset now)
+	public void MarkInReview(DateTimeOffset now, string? refreshedTargetSnapshot = null)
 	{
 		Status = ReportStatus.InReview;
+		if (!string.IsNullOrWhiteSpace(refreshedTargetSnapshot))
+		{
+			TargetSnapshot = refreshedTargetSnapshot.Trim();
+		}
+
 		UpdatedAt = now;
 	}
 
-	public void Resolve(string curatorNotes, DateTimeOffset now)
+	public void RefreshTargetSnapshot(string? refreshedTargetSnapshot, DateTimeOffset now)
+	{
+		if (Status != ReportStatus.Pending || string.IsNullOrWhiteSpace(refreshedTargetSnapshot))
+		{
+			return;
+		}
+
+		TargetSnapshot = refreshedTargetSnapshot.Trim();
+		UpdatedAt = now;
+	}
+
+	public void Resolve(string curatorNotes, DateTimeOffset now, string? resolvedSnapshot = null)
 	{
 		Status = ReportStatus.Resolved;
 		CuratorNotes = curatorNotes?.Trim();
+		if (!string.IsNullOrWhiteSpace(resolvedSnapshot))
+		{
+			ResolvedSnapshot = resolvedSnapshot.Trim();
+		}
+
 		ResolvedAt = now;
 		UpdatedAt = now;
 	}
 
-	public void Dismiss(string reason, DateTimeOffset now)
+	public void Dismiss(string reason, DateTimeOffset now, string? resolvedSnapshot = null)
 	{
 		Status = ReportStatus.Dismissed;
 		CuratorNotes = reason?.Trim();
+		if (!string.IsNullOrWhiteSpace(resolvedSnapshot))
+		{
+			ResolvedSnapshot = resolvedSnapshot.Trim();
+		}
+
 		ResolvedAt = now;
 		UpdatedAt = now;
 	}

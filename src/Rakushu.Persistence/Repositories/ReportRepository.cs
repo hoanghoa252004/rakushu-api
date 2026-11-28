@@ -39,6 +39,20 @@ public sealed class ReportRepository : BaseRepository<Report, ReportId>, IReport
 				cancellationToken);
 	}
 
+	public async Task<IReadOnlyList<Report>> GetPendingReportsByTargetAsync(
+		TargetType targetType,
+		Guid targetId,
+		ReportId excludeReportId,
+		CancellationToken cancellationToken = default)
+	{
+		return await _context.Reports
+			.Where(r => r.TargetType == targetType
+						&& r.TargetId == targetId
+						&& r.Status == ReportStatus.Pending
+						&& r.Id != excludeReportId)
+			.ToListAsync(cancellationToken);
+	}
+
 	public async Task<(IReadOnlyList<Report> Items, int TotalCount)> GetReportsAsync(
 		ReportStatus? statusFilter,
 		TargetType? targetTypeFilter,

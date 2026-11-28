@@ -39,6 +39,9 @@ internal sealed class ReportConfiguration : IEntityTypeConfiguration<Report>
 		builder.Property(r => r.TargetSnapshot)
 			.HasColumnType("jsonb");
 
+		builder.Property(r => r.ResolvedSnapshot)
+			.HasColumnType("jsonb");
+
 		builder.Property(r => r.StartCharIndex);
 
 		builder.Property(r => r.EndCharIndex);

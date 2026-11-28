@@ -6,6 +6,7 @@ using Rakushu.Application.Abstractions.Infrastructure.Storage;
 using Rakushu.Application.Usecases.Analytics.Shadowing.GetShadowingAttemptAssessments;
 using Rakushu.Domain.Entities.Curation.Report;
 using Rakushu.Domain.Entities.Material.LearningUnit;
+using Rakushu.Domain.Entities.Material.Transcript;
 using Rakushu.Domain.Entities.Material.Transcript.TranscriptSegment;
 using Rakushu.Domain.Entities.Material.Video;
 using Rakushu.Domain.Entities.Material.Video.MediaAsset;
@@ -51,9 +52,10 @@ public static class CurationContextHelper
 			Expression: question.KnowledgeMeaning?.KnowledgeUnit?.Expression,
 			Reading: question.KnowledgeMeaning?.KnowledgeUnit?.Reading,
 			Meaning: question.KnowledgeMeaning?.Meaning,
-			MediaType: question.MediaType,
+			MediaType: string.IsNullOrWhiteSpace(question.MediaType) ? "NONE" : question.MediaType.Trim(),
 			MediaUrl: question.MediaUrl,
-			MediaMetadata: question.MediaMetadata);
+			MediaMetadata: question.MediaMetadata,
+			IsActive: question.IsActive);
 
 		return JsonSerializer.Serialize(snapshot, JsonOptions);
 	}
@@ -178,12 +180,14 @@ public static class CurationContextHelper
 	public static string SerializeTranscriptSegment(
 		TranscriptSegment segment,
 		int? startCharIndex = null,
-		int? endCharIndex = null)
+		int? endCharIndex = null,
+		string? fallbackOovText = null)
 	{
 		var video = segment.Transcript?.Video;
 		var transcriptSpeaker = segment.TranscriptSpeaker;
 		var speaker = transcriptSpeaker?.Speaker;
-		var selectedOovText = ExtractOovText(segment.Text, startCharIndex, endCharIndex);
+		var selectedOovText = ExtractOovText(segment.Text, startCharIndex, endCharIndex)
+			?? fallbackOovText;
 		var matchedOovUnit = startCharIndex.HasValue && endCharIndex.HasValue
 			? FindMatchingLearningUnitForOov(segment, startCharIndex, endCharIndex, selectedOovText)
 			: null;
@@ -674,6 +678,189 @@ public static class CurationContextHelper
 		{
 			return null;
 		}
+	}
+
+	public static string SerializeRemovedTarget(
+		TargetType targetType,
+		CurationTargetSnapshotDto? previousSnapshot = null)
+	{
+		var snapshot = new CurationTargetSnapshotDto(
+			TargetType: targetType.ToString(),
+			VideoId: previousSnapshot?.VideoId,
+			VideoTitle: previousSnapshot?.VideoTitle,
+			VideoSourceType: previousSnapshot?.VideoSourceType,
+			IsTargetRemoved: true);
+
+		return JsonSerializer.Serialize(snapshot, JsonOptions);
+	}
+
+	public static async Task<string?> CaptureLiveTargetSnapshotAsync(
+		TargetType targetType,
+		Guid targetId,
+		string? category,
+		int? startCharIndex,
+		int? endCharIndex,
+		CurationTargetSnapshotDto? previousSnapshot,
+		IBankQuestionRepository bankQuestionRepository,
+		ITranscriptRepository transcriptRepository,
+		ILearningUnitRepository learningUnitRepository,
+		bool captureRemovedMarker,
+		CancellationToken cancellationToken)
+	{
+		if (targetType == TargetType.BankQuestion)
+		{
+			var bankQuestion = await bankQuestionRepository.GetByIdWithDetailsAsync(
+				BankQuestionId.From(targetId),
+				cancellationToken);
+
+			if (bankQuestion is null)
+			{
+				return captureRemovedMarker
+					? SerializeRemovedTarget(targetType, previousSnapshot)
+					: null;
+			}
+
+			return SerializeBankQuestion(bankQuestion);
+		}
+
+		if (targetType == TargetType.TranscriptSegment)
+		{
+			var seg = await transcriptRepository.GetSegmentWithCurationContextByIdAsync(
+				TranscriptSegmentId.From(targetId),
+				cancellationToken);
+
+			if (seg is null)
+			{
+				return captureRemovedMarker
+					? SerializeRemovedTarget(targetType, previousSnapshot)
+					: null;
+			}
+
+			bool isOov = string.Equals(category, OovCategory, StringComparison.OrdinalIgnoreCase);
+			return SerializeTranscriptSegment(
+				seg,
+				isOov ? startCharIndex : null,
+				isOov ? endCharIndex : null,
+				fallbackOovText: isOov ? previousSnapshot?.SelectedOovText : null);
+		}
+
+		if (targetType == TargetType.LearningUnit)
+		{
+			var (lu, _) = await learningUnitRepository.GetCurationContextByIdAsync(
+				LearningUnitId.From(targetId),
+				cancellationToken);
+
+			if (lu is null)
+			{
+				return captureRemovedMarker
+					? SerializeRemovedTarget(targetType, previousSnapshot)
+					: null;
+			}
+
+			return SerializeLearningUnit(lu);
+		}
+
+		return null;
+	}
+
+	public static BankQuestionContextDto? BuildFrozenBankQuestionContext(
+		Guid questionId,
+		CurationTargetSnapshotDto resolvedSnapshot,
+		DateTimeOffset? resolvedAt)
+	{
+		if (resolvedSnapshot.IsTargetRemoved == true)
+		{
+			return null;
+		}
+
+		return new BankQuestionContextDto(
+			questionId,
+			resolvedSnapshot.QuestionTitle ?? string.Empty,
+			resolvedSnapshot.QuestionTypeCode ?? "SINGLE_CHOICE",
+			resolvedSnapshot.AnswersJson ?? "[]",
+			resolvedSnapshot.CorrectAnswer ?? string.Empty,
+			resolvedSnapshot.Explanation,
+			resolvedSnapshot.Expression,
+			resolvedSnapshot.Reading,
+			resolvedSnapshot.Meaning,
+			resolvedSnapshot.IsActive ?? true,
+			resolvedSnapshot.MediaType,
+			resolvedSnapshot.MediaUrl,
+			resolvedSnapshot.MediaMetadata,
+			resolvedAt);
+	}
+
+	public static VideoLearningUnitContextDto? BuildFrozenVideoContext(
+		TargetType targetType,
+		Guid targetId,
+		CurationTargetSnapshotDto resolvedSnapshot,
+		string? videoUrl,
+		string? thumbnailUrl,
+		double durationSecs,
+		string? speakerAvatarUrl)
+	{
+		if (resolvedSnapshot.IsTargetRemoved == true)
+		{
+			return null;
+		}
+
+		double startTimeSecs = resolvedSnapshot.StartTimeSeconds ?? 0;
+		double endTimeSecs = resolvedSnapshot.EndTimeSeconds ?? startTimeSecs;
+
+		if (targetType == TargetType.TranscriptSegment)
+		{
+			return new VideoLearningUnitContextDto(
+				LearningUnitId: null,
+				VideoId: resolvedSnapshot.VideoId ?? Guid.Empty,
+				VideoTitle: resolvedSnapshot.VideoTitle ?? "Video bài học",
+				VideoUrl: videoUrl,
+				VideoThumbnail: thumbnailUrl,
+				VideoDurationSeconds: durationSecs,
+				VideoDurationFormatted: FormatTimestamp(durationSecs),
+				StartTimeSeconds: startTimeSecs,
+				EndTimeSeconds: endTimeSecs,
+				TimestampSeconds: startTimeSecs,
+				TimestampFormatted: FormatTimestamp(startTimeSecs),
+				OriginalSentenceJp: resolvedSnapshot.OriginalSentenceJp ?? string.Empty,
+				SubtitleVn: resolvedSnapshot.SubtitleVn,
+				TargetToken: resolvedSnapshot.SelectedOovText ?? resolvedSnapshot.TargetToken,
+				StartTokenIndex: resolvedSnapshot.StartCharIndex ?? resolvedSnapshot.StartTokenIndex ?? 0,
+				EndTokenIndex: resolvedSnapshot.EndCharIndex ?? resolvedSnapshot.EndTokenIndex ?? 0,
+				Expression: resolvedSnapshot.Expression,
+				Meaning: resolvedSnapshot.Meaning,
+				Reading: resolvedSnapshot.Reading,
+				VideoSourceType: resolvedSnapshot.VideoSourceType,
+				TranscriptSpeakerId: resolvedSnapshot.TranscriptSpeakerId,
+				SpeakerId: resolvedSnapshot.SpeakerId,
+				SpeakerLabel: resolvedSnapshot.SpeakerLabel,
+				SpeakerName: resolvedSnapshot.SpeakerName,
+				SpeakerJapaneseName: resolvedSnapshot.SpeakerJapaneseName,
+				SpeakerThemeColor: resolvedSnapshot.SpeakerThemeColor,
+				SpeakerAvatarUrl: speakerAvatarUrl);
+		}
+
+		var targetToken = resolvedSnapshot.Expression ?? resolvedSnapshot.TargetToken;
+		return new VideoLearningUnitContextDto(
+			LearningUnitId: targetId,
+			VideoId: resolvedSnapshot.VideoId ?? Guid.Empty,
+			VideoTitle: resolvedSnapshot.VideoTitle ?? "Video bài học",
+			VideoUrl: videoUrl,
+			VideoThumbnail: thumbnailUrl,
+			VideoDurationSeconds: durationSecs,
+			VideoDurationFormatted: FormatTimestamp(durationSecs),
+			StartTimeSeconds: startTimeSecs,
+			EndTimeSeconds: endTimeSecs,
+			TimestampSeconds: startTimeSecs,
+			TimestampFormatted: FormatTimestamp(startTimeSecs),
+			OriginalSentenceJp: resolvedSnapshot.OriginalSentenceJp ?? string.Empty,
+			SubtitleVn: resolvedSnapshot.SubtitleVn,
+			TargetToken: targetToken,
+			StartTokenIndex: resolvedSnapshot.StartTokenIndex ?? 0,
+			EndTokenIndex: resolvedSnapshot.EndTokenIndex ?? 0,
+			Expression: resolvedSnapshot.Expression ?? targetToken,
+			Meaning: resolvedSnapshot.Meaning,
+			Reading: resolvedSnapshot.Reading,
+			VideoSourceType: resolvedSnapshot.VideoSourceType);
 	}
 
 	public static CurationTargetSnapshotDto? ResolveCanonicalSnapshot(Report report)

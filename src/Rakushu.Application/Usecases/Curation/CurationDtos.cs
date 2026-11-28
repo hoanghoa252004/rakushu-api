@@ -45,7 +45,9 @@ public sealed record CurationTargetSnapshotDto(
 	string? SpeakerThemeColor = null,
 	string? MediaType = null,
 	string? MediaUrl = null,
-	string? MediaMetadata = null);
+	string? MediaMetadata = null,
+	bool? IsActive = null,
+	bool? IsTargetRemoved = null);
 
 public sealed record LearnerTargetContextDto(
 	string? QuestionTitle,
@@ -154,7 +156,8 @@ public sealed record CuratorReportDetailDto(
 	int? StartCharIndex = null,
 	int? EndCharIndex = null,
 	string? SelectedOovText = null,
-	string? VideoSourceType = null);
+	string? VideoSourceType = null,
+	CurationTargetSnapshotDto? ResolvedSnapshot = null);
 
 public sealed record CuratorOovStatDto(
 	Guid VideoId,

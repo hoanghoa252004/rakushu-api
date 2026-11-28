@@ -57,36 +57,83 @@ internal sealed class GetReportDetailHandler : IRequestHandler<GetReportDetailQu
 		VideoLearningUnitContextDto? videoContext = null;
 		ShadowingAttemptContextDto? shadowingContext = null;
 
+		bool isFinalized = report.Status is ReportStatus.Resolved or ReportStatus.Dismissed;
+		var resolvedSnapshot = isFinalized
+			? CurationContextHelper.DeserializeSnapshot(report.ResolvedSnapshot)
+			: null;
+
 		try
 		{
 			if (report.TargetType == TargetType.BankQuestion)
 			{
-				var q = await _bankQuestionRepository.GetByIdWithDetailsAsync(
-					BankQuestionId.From(report.TargetId), cancellationToken);
-				if (q is not null)
+				if (resolvedSnapshot is not null)
 				{
-					questionContext = new BankQuestionContextDto(
-						q.Id.Value,
-						q.Question,
-						q.QuestionType?.Code ?? "SINGLE_CHOICE",
-						q.Answers,
-						q.CorrectAnswer,
-						q.Explanation,
-						q.KnowledgeMeaning?.KnowledgeUnit?.Expression,
-						q.KnowledgeMeaning?.KnowledgeUnit?.Reading,
-						q.KnowledgeMeaning?.Meaning,
-						q.IsActive,
-						q.MediaType,
-						q.MediaUrl,
-						q.MediaMetadata,
-						q.UpdatedAt);
+					questionContext = CurationContextHelper.BuildFrozenBankQuestionContext(
+						report.TargetId,
+						resolvedSnapshot,
+						report.ResolvedAt ?? report.UpdatedAt);
+				}
+				else
+				{
+					var q = await _bankQuestionRepository.GetByIdWithDetailsAsync(
+						BankQuestionId.From(report.TargetId), cancellationToken);
+					if (q is not null)
+					{
+						questionContext = new BankQuestionContextDto(
+							q.Id.Value,
+							q.Question,
+							q.QuestionType?.Code ?? "SINGLE_CHOICE",
+							q.Answers,
+							q.CorrectAnswer,
+							q.Explanation,
+							q.KnowledgeMeaning?.KnowledgeUnit?.Expression,
+							q.KnowledgeMeaning?.KnowledgeUnit?.Reading,
+							q.KnowledgeMeaning?.Meaning,
+							q.IsActive,
+							q.MediaType,
+							q.MediaUrl,
+							q.MediaMetadata,
+							q.UpdatedAt);
+					}
 				}
 			}
 			else if (report.TargetType == TargetType.TranscriptSegment)
 			{
 				var segment = await _transcriptRepository.GetSegmentWithCurationContextByIdAsync(
 					TranscriptSegmentId.From(report.TargetId), cancellationToken);
-				if (segment is not null)
+
+				if (resolvedSnapshot is not null)
+				{
+					if (resolvedSnapshot.IsTargetRemoved != true)
+					{
+						var video = segment?.Transcript?.Video;
+						double durationSecs = video?.Duration.TotalSeconds ?? 0;
+						var (videoUrl, thumbnailUrl) = await CurationContextHelper.ResolveVideoMediaUrlsAsync(
+							video,
+							_storageService,
+							includeThumbnail: true,
+							cancellationToken);
+
+						var liveSpeaker = segment?.TranscriptSpeaker?.Speaker;
+						var speakerAvatarUrl = resolvedSnapshot.SpeakerId.HasValue
+							&& segment?.TranscriptSpeaker?.SpeakerId?.Value == resolvedSnapshot.SpeakerId.Value
+							? await CurationContextHelper.ResolveSpeakerAvatarUrlAsync(
+								liveSpeaker?.AvatarKey,
+								_storageService,
+								cancellationToken)
+							: null;
+
+						videoContext = CurationContextHelper.BuildFrozenVideoContext(
+							report.TargetType,
+							report.TargetId,
+							resolvedSnapshot,
+							videoUrl,
+							thumbnailUrl,
+							durationSecs,
+							speakerAvatarUrl);
+					}
+				}
+				else if (segment is not null)
 				{
 					var video = segment.Transcript?.Video;
 					double startTimeSecs = segment.StartTime.TotalSeconds;
@@ -154,7 +201,30 @@ internal sealed class GetReportDetailHandler : IRequestHandler<GetReportDetailQu
 			{
 				var (unit, _) = await _learningUnitRepository.GetCurationContextByIdAsync(
 					LearningUnitId.From(report.TargetId), cancellationToken);
-				if (unit is not null)
+
+				if (resolvedSnapshot is not null)
+				{
+					if (resolvedSnapshot.IsTargetRemoved != true)
+					{
+						var video = unit?.TranscriptSegment?.Transcript?.Video;
+						double durationSecs = video?.Duration.TotalSeconds ?? 0;
+						var (videoUrl, thumbnailUrl) = await CurationContextHelper.ResolveVideoMediaUrlsAsync(
+							video,
+							_storageService,
+							includeThumbnail: true,
+							cancellationToken);
+
+						videoContext = CurationContextHelper.BuildFrozenVideoContext(
+							report.TargetType,
+							report.TargetId,
+							resolvedSnapshot,
+							videoUrl,
+							thumbnailUrl,
+							durationSecs,
+							speakerAvatarUrl: null);
+					}
+				}
+				else if (unit is not null)
 				{
 					var segment = unit.TranscriptSegment;
 					var video = segment?.Transcript?.Video;
@@ -239,7 +309,8 @@ internal sealed class GetReportDetailHandler : IRequestHandler<GetReportDetailQu
 			startCharIndex,
 			endCharIndex,
 			selectedOovText,
-			videoSourceType);
+			videoSourceType,
+			resolvedSnapshot);
 
 		return Result.Success(dto);
 	}

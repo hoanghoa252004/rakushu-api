@@ -267,11 +267,12 @@ internal sealed class SubmitIssueHandler : IRequestHandler<SubmitIssueCommand, R
 						endCharIndex,
 						cancellationToken);
 
-					var canonicalSnapshot = unassignedDetails
-						.OrderBy(u => u.CreatedAt)
-						.Select(u => u.TargetSnapshot)
-						.FirstOrDefault(s => !string.IsNullOrWhiteSpace(s))
-						?? targetSnapshotJson;
+					var canonicalSnapshot = !string.IsNullOrWhiteSpace(targetSnapshotJson)
+						? targetSnapshotJson
+						: unassignedDetails
+							.OrderByDescending(u => u.CreatedAt)
+							.Select(u => u.TargetSnapshot)
+							.FirstOrDefault(s => !string.IsNullOrWhiteSpace(s));
 
 					var reportResult = Report.Create(
 						targetType,

@@ -484,6 +484,10 @@ namespace Rakushu.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("resolved_at");
 
+                    b.Property<string>("ResolvedSnapshot")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("resolved_snapshot");
+
                     b.Property<int?>("StartCharIndex")
                         .HasColumnType("integer")
                         .HasColumnName("start_char_index");

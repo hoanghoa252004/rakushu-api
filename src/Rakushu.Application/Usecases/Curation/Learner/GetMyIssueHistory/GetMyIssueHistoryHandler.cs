@@ -79,6 +79,9 @@ internal sealed class GetMyIssueHistoryHandler : IRequestHandler<GetMyIssueHisto
 
 			bool isFinalized = x.Report?.Status is ReportStatus.Resolved or ReportStatus.Dismissed;
 			var reportedSnapshot = CurationContextHelper.DeserializeSnapshot(x.TargetSnapshot ?? x.Report?.TargetSnapshot);
+			var resolvedSnapshot = isFinalized
+				? CurationContextHelper.DeserializeSnapshot(x.Report?.ResolvedSnapshot)
+				: null;
 
 			string? targetTitle;
 			LearnerTargetContextDto? targetContext;
@@ -89,10 +92,25 @@ internal sealed class GetMyIssueHistoryHandler : IRequestHandler<GetMyIssueHisto
 				// Do not leak Curator WIP edits, soft-delete, or unfinalized re-evaluation to Learners before Resolve/Dismiss.
 				(targetTitle, targetContext) = BuildSnapshotContext(x.TargetType, x.TargetId, reportedSnapshot, videoUrl: null);
 			}
+			else if (isFinalized && resolvedSnapshot is not null && x.TargetType == TargetType.BankQuestion)
+			{
+				(targetTitle, targetContext) = resolvedSnapshot.IsTargetRemoved == true
+					? (null, null)
+					: BuildSnapshotContext(
+						x.TargetType,
+						x.TargetId,
+						resolvedSnapshot,
+						videoUrl: null,
+						isActiveOverride: resolvedSnapshot.IsActive ?? true);
+			}
 			else
 			{
 				bool isOovIssue = string.Equals(x.Category, CurationContextHelper.OovCategory, StringComparison.OrdinalIgnoreCase);
-				bool maskUnfinalizedSpeaker = !isFinalized && reportedSnapshot is not null;
+				var speakerSnapForAvatar = isFinalized && resolvedSnapshot is not null
+					? resolvedSnapshot
+					: reportedSnapshot;
+				bool maskUnfinalizedSpeaker = (!isFinalized && reportedSnapshot is not null)
+					|| (isFinalized && resolvedSnapshot is not null);
 				(targetTitle, targetContext) = await ResolveLearnerTargetContextAsync(
 					x.TargetType,
 					x.TargetId,
@@ -101,10 +119,33 @@ internal sealed class GetMyIssueHistoryHandler : IRequestHandler<GetMyIssueHisto
 					x.EndCharIndex ?? reportedSnapshot?.EndCharIndex,
 					reportedSnapshot?.SelectedOovText,
 					maskUnfinalizedSpeaker,
-					reportedSnapshot?.SpeakerId,
+					speakerSnapForAvatar?.SpeakerId,
 					cancellationToken);
 
-				if (!isFinalized)
+				if (isFinalized
+					&& resolvedSnapshot is not null
+					&& x.TargetType is TargetType.TranscriptSegment or TargetType.LearningUnit)
+				{
+					if (resolvedSnapshot.IsTargetRemoved == true)
+					{
+						targetTitle = null;
+						targetContext = null;
+					}
+					else
+					{
+						var safeSpeakerAvatarUrl = targetContext?.SpeakerId is not null
+							&& targetContext.SpeakerId == resolvedSnapshot.SpeakerId
+							? targetContext.SpeakerAvatarUrl
+							: null;
+						(targetTitle, targetContext) = BuildSnapshotContext(
+							x.TargetType,
+							x.TargetId,
+							resolvedSnapshot,
+							targetContext?.VideoUrl,
+							safeSpeakerAvatarUrl);
+					}
+				}
+				else if (!isFinalized)
 				{
 					if (reportedSnapshot is not null)
 					{
@@ -211,7 +252,8 @@ internal sealed class GetMyIssueHistoryHandler : IRequestHandler<GetMyIssueHisto
 		Guid targetId,
 		CurationTargetSnapshotDto snap,
 		string? videoUrl,
-		string? speakerAvatarUrl = null)
+		string? speakerAvatarUrl = null,
+		bool? isActiveOverride = null)
 	{
 		switch (targetType)
 		{
@@ -238,7 +280,7 @@ internal sealed class GetMyIssueHistoryHandler : IRequestHandler<GetMyIssueHisto
 					snap.Expression,
 					snap.Reading,
 					snap.Meaning,
-					IsActive: true);
+					IsActive: isActiveOverride ?? true);
 				return (qTitle, qContext);
 			}
 
