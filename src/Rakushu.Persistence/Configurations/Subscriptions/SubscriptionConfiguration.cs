@@ -45,7 +45,7 @@ internal sealed class SubscriptionConfiguration : IEntityTypeConfiguration<Subsc
 		builder.HasOne(s => s.Payment)
 			.WithOne(p => p.Subscription)
 			.HasForeignKey<Subscription>(s => s.PaymentId)
-			.OnDelete(DeleteBehavior.Restrict);
+			.OnDelete(DeleteBehavior.Cascade);
 
 		// PlanId
 		builder.Property(u => u.PlanId)

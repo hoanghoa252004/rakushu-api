@@ -29,7 +29,7 @@ internal sealed class ProfileConfiguration : IEntityTypeConfiguration<Profile>
 		builder.HasOne(p => p.User)
 			.WithOne(u => u.Profile)
 			.HasForeignKey<Profile>(p => p.UserId)
-			.OnDelete(DeleteBehavior.Restrict);
+			.OnDelete(DeleteBehavior.Cascade);
 		builder.HasIndex(p => p.UserId)
 			.IsUnique();
 

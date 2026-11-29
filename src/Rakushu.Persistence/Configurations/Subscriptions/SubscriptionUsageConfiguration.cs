@@ -34,7 +34,7 @@ internal sealed class SubscriptionUsageConfiguration : IEntityTypeConfiguration<
 		builder.HasOne(su => su.Subscription)
 			.WithMany(f => f.SubscriptionUsages)
 			.HasForeignKey(pe => pe.SubscriptionId)
-			.OnDelete(DeleteBehavior.Restrict);
+			.OnDelete(DeleteBehavior.Cascade);
 
 		// FeatureId
 		builder.Property(u => u.FeatureId)

@@ -33,7 +33,7 @@ internal sealed class TransactionConfiguration : IEntityTypeConfiguration<Transa
 		builder.HasOne(t => t.Payment)
 			.WithMany(p => p.Transactions)
 			.HasForeignKey(t => t.PaymentId)
-			.OnDelete(DeleteBehavior.Restrict);
+			.OnDelete(DeleteBehavior.Cascade);
 
 		// Provider
 		builder.Property(t => t.Provider)

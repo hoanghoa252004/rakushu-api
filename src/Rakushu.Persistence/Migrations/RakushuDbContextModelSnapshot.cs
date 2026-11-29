@@ -3929,7 +3929,7 @@ namespace Rakushu.Persistence.Migrations
                     b.HasOne("Rakushu.Domain.Entities.Identity.User.User", "User")
                         .WithOne("Profile")
                         .HasForeignKey("Rakushu.Domain.Entities.Identity.User.Profile.Profile", "UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_profiles_users_user_id");
 
@@ -4869,7 +4869,7 @@ namespace Rakushu.Persistence.Migrations
                     b.HasOne("Rakushu.Domain.Entities.Subscriptions.Payment.Payment", "Payment")
                         .WithOne("Subscription")
                         .HasForeignKey("Rakushu.Domain.Entities.Subscriptions.Subscription.Subscription", "PaymentId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .HasConstraintName("fk_subscriptions_payments_payment_id");
 
                     b.HasOne("Rakushu.Domain.Entities.Subscriptions.Plan.Plan", "Plan")
@@ -4905,7 +4905,7 @@ namespace Rakushu.Persistence.Migrations
                     b.HasOne("Rakushu.Domain.Entities.Subscriptions.Subscription.Subscription", "Subscription")
                         .WithMany("SubscriptionUsages")
                         .HasForeignKey("SubscriptionId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_subscription_usages_subscriptions_subscription_id");
 
@@ -4919,7 +4919,7 @@ namespace Rakushu.Persistence.Migrations
                     b.HasOne("Rakushu.Domain.Entities.Subscriptions.Payment.Payment", "Payment")
                         .WithMany("Transactions")
                         .HasForeignKey("PaymentId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_transactions_payments_payment_id");
 

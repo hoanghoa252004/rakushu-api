@@ -257,6 +257,7 @@ namespace Rakushu.Persistence.Migrations
                     status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     curator_notes = table.Column<string>(type: "text", nullable: true),
                     target_snapshot = table.Column<string>(type: "jsonb", nullable: true),
+                    resolved_snapshot = table.Column<string>(type: "jsonb", nullable: true),
                     start_char_index = table.Column<int>(type: "integer", nullable: true),
                     end_char_index = table.Column<int>(type: "integer", nullable: true),
                     resolved_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -715,7 +716,7 @@ namespace Rakushu.Persistence.Migrations
                         principalSchema: "identity",
                         principalTable: "users",
                         principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -808,7 +809,8 @@ namespace Rakushu.Persistence.Migrations
                     correct_answer = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
                     explanation = table.Column<string>(type: "text", nullable: true),
                     is_active = table.Column<bool>(type: "boolean", nullable: false, defaultValue: true),
-                    status = table.Column<int>(type: "integer", nullable: false, defaultValue: 2),
+                    status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false, defaultValue: "Published"),
+                    source_type = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false, defaultValue: "Curator"),
                     reviewed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     media_type = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false, defaultValue: "NONE"),
                     media_url = table.Column<string>(type: "text", nullable: true),
@@ -887,7 +889,7 @@ namespace Rakushu.Persistence.Migrations
                         principalSchema: "subscription",
                         principalTable: "payments",
                         principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "fk_subscriptions_plans_plan_id",
                         column: x => x.plan_id,
@@ -932,7 +934,7 @@ namespace Rakushu.Persistence.Migrations
                         principalSchema: "subscription",
                         principalTable: "payments",
                         principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -1158,7 +1160,9 @@ namespace Rakushu.Persistence.Migrations
                     saved_item_id = table.Column<Guid>(type: "uuid", nullable: false),
                     due_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                    updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    last_immersion_boost_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                    consecutive_passive_boosts = table.Column<int>(type: "integer", nullable: false, defaultValue: 0)
                 },
                 constraints: table =>
                 {
@@ -1206,7 +1210,7 @@ namespace Rakushu.Persistence.Migrations
                         principalSchema: "subscription",
                         principalTable: "subscriptions",
                         principalColumn: "id",
-                        onDelete: ReferentialAction.Restrict);
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -1354,6 +1358,33 @@ namespace Rakushu.Persistence.Migrations
                         column: x => x.question_id,
                         principalSchema: "srs",
                         principalTable: "quiz_items",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "srs_immersion_boost_logs",
+                schema: "srs",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    srs_schedule_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    adjustment_type = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                    bonus_days = table.Column<int>(type: "integer", nullable: false),
+                    previous_due_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    new_due_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    boost_number = table.Column<int>(type: "integer", nullable: false),
+                    encounter_count_in_window = table.Column<int>(type: "integer", nullable: false),
+                    boosted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_srs_immersion_boost_logs", x => x.id);
+                    table.ForeignKey(
+                        name: "fk_srs_immersion_boost_logs_srs_schedules_srs_schedule_id",
+                        column: x => x.srs_schedule_id,
+                        principalSchema: "srs",
+                        principalTable: "srs_schedules",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -1657,6 +1688,51 @@ namespace Rakushu.Persistence.Migrations
                         principalTable: "japanese_part_of_speeches",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "learner_encounter_events",
+                schema: "learning",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    learning_unit_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    knowledge_meaning_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    video_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    encountered_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_learner_encounter_events", x => x.id);
+                    table.ForeignKey(
+                        name: "fk_learner_encounter_events_knowledge_meanings_knowledge_meani",
+                        column: x => x.knowledge_meaning_id,
+                        principalSchema: "knowledge",
+                        principalTable: "knowledge_meanings",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "fk_learner_encounter_events_learning_units_learning_unit_id",
+                        column: x => x.learning_unit_id,
+                        principalSchema: "material",
+                        principalTable: "learning_units",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "fk_learner_encounter_events_users_user_id",
+                        column: x => x.user_id,
+                        principalSchema: "identity",
+                        principalTable: "users",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "fk_learner_encounter_events_videos_video_id",
+                        column: x => x.video_id,
+                        principalSchema: "material",
+                        principalTable: "videos",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateTable(
@@ -2346,6 +2422,36 @@ namespace Rakushu.Persistence.Migrations
                 column: "proficiency_level_id");
 
             migrationBuilder.CreateIndex(
+                name: "ix_learner_encounter_events_knowledge_meaning_id",
+                schema: "learning",
+                table: "learner_encounter_events",
+                column: "knowledge_meaning_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_learner_encounter_events_learning_unit_id",
+                schema: "learning",
+                table: "learner_encounter_events",
+                column: "learning_unit_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_learner_encounter_events_user_id_knowledge_meaning_id_encou",
+                schema: "learning",
+                table: "learner_encounter_events",
+                columns: new[] { "user_id", "knowledge_meaning_id", "encountered_at" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_learner_encounter_events_user_id_video_id",
+                schema: "learning",
+                table: "learner_encounter_events",
+                columns: new[] { "user_id", "video_id" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_learner_encounter_events_video_id",
+                schema: "learning",
+                table: "learner_encounter_events",
+                column: "video_id");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_learner_encountered_learning_units_knowledge_meaning_id",
                 schema: "learning",
                 table: "learner_encountered_learning_units",
@@ -2549,6 +2655,12 @@ namespace Rakushu.Persistence.Migrations
                 schema: "srs",
                 table: "questions",
                 column: "question_type_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_questions_source_type",
+                schema: "srs",
+                table: "questions",
+                column: "source_type");
 
             migrationBuilder.CreateIndex(
                 name: "ix_questions_status",
@@ -2832,6 +2944,12 @@ namespace Rakushu.Persistence.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "ix_srs_immersion_boost_logs_srs_schedule_id_boosted_at",
+                schema: "srs",
+                table: "srs_immersion_boost_logs",
+                columns: new[] { "srs_schedule_id", "boosted_at" });
+
+            migrationBuilder.CreateIndex(
                 name: "ix_srs_schedule_details_flashcard_session_item_id",
                 schema: "srs",
                 table: "srs_schedule_details",
@@ -3076,6 +3194,10 @@ namespace Rakushu.Persistence.Migrations
                 schema: "knowledge");
 
             migrationBuilder.DropTable(
+                name: "learner_encounter_events",
+                schema: "learning");
+
+            migrationBuilder.DropTable(
                 name: "learner_encountered_learning_units",
                 schema: "learning");
 
@@ -3110,6 +3232,10 @@ namespace Rakushu.Persistence.Migrations
             migrationBuilder.DropTable(
                 name: "shadowing_role_line_transcript_segment",
                 schema: "shadowing");
+
+            migrationBuilder.DropTable(
+                name: "srs_immersion_boost_logs",
+                schema: "srs");
 
             migrationBuilder.DropTable(
                 name: "srs_schedule_details",
