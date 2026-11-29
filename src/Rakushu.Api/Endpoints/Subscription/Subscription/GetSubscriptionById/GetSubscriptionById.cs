@@ -27,10 +27,10 @@ internal sealed class GetSubscriptionById : IEndpoint
 			})
 			// 2. Description
 			.WithName("GetSubscriptionById")
-			.WithSummary("Admin")
+			.WithSummary("Learner")
 			.WithDescription("Retrieves a specific subscription by its ID with full details including usages and payment.")
 			// 3. Authentication & Authorization
-			.RequireAuthorization(policy => policy.RequireRole(RoleCodes.SystemAdministrator))
+			.RequireAuthorization()
 			// 4. Response
 			.Produces<SubscriptionDetailDto>(StatusCodes.Status200OK)
 			.ProducesProblem(StatusCodes.Status404NotFound)
