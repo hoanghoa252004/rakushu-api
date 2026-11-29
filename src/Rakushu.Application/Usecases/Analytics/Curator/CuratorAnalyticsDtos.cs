@@ -7,7 +7,8 @@ public sealed record CuratorDashboardDto(
 	CuratorReportsAnalyticsDto Reports,
 	CuratorVideosAnalyticsDto Videos,
 	CuratorQuestionBankAnalyticsDto QuestionBank,
-	CuratorKnowledgeAnalyticsDto Knowledge);
+	CuratorKnowledgeAnalyticsDto Knowledge,
+	CuratorLearnerActivityAnalyticsDto? LearnerActivity = null);
 
 public sealed record CuratorSummaryDto(
 	DateTimeOffset GeneratedAt,
@@ -21,7 +22,8 @@ public sealed record CuratorReportsSummaryCountsDto(
 	int PendingCount,
 	int InReviewCount,
 	int ResolvedCount,
-	int DismissedCount);
+	int DismissedCount,
+	int UnresolvedReportsCount = 0);
 
 public sealed record CuratorVideosSummaryCountsDto(
 	int TotalVideos,
@@ -31,7 +33,10 @@ public sealed record CuratorVideosSummaryCountsDto(
 	int ProcessingCount,
 	int DraftCount,
 	int RejectedCount,
-	int ArchivedCount);
+	int ArchivedCount,
+	int PendingReviewTotal = 0,
+	int OtherStatusCount = 0,
+	double ReadyRatePercent = 0.0);
 
 public sealed record CuratorQuestionBankSummaryCountsDto(
 	int TotalQuestions,
@@ -42,7 +47,8 @@ public sealed record CuratorQuestionBankSummaryCountsDto(
 	int WithAudioCount,
 	int WithVideoCount,
 	int WithImageCount,
-	int TextOnlyCount);
+	int TextOnlyCount,
+	double PublishedRatePercent = 0.0);
 
 public sealed record CuratorKnowledgeSummaryCountsDto(
 	int TotalCollections,
@@ -52,7 +58,8 @@ public sealed record CuratorKnowledgeSummaryCountsDto(
 	int ActiveUnitsCount,
 	int PendingUnitsCount,
 	int OovDetectedUnitsCount,
-	int PendingOovUnitsCount);
+	int PendingOovUnitsCount,
+	int UnresolvedReportsCount = 0);
 
 public sealed record CuratorReportsAnalyticsDto(
 	int TotalReports,
@@ -66,7 +73,8 @@ public sealed record CuratorReportsAnalyticsDto(
 	IReadOnlyList<CuratorReportDailyTrendPointDto> DailyTrend,
 	IReadOnlyList<CuratorReportCategoryBreakdownDto> CategoryBreakdown,
 	IReadOnlyList<CuratorReportTargetTypeBreakdownDto> TargetTypeBreakdown,
-	IReadOnlyList<CuratorPriorityReportItemDto> PriorityReports);
+	IReadOnlyList<CuratorPriorityReportItemDto> PriorityReports,
+	int UnresolvedReportsCount = 0);
 
 public sealed record CuratorReportDailyTrendPointDto(
 	string Date,
@@ -113,7 +121,10 @@ public sealed record CuratorVideosAnalyticsDto(
 	int UnreviewedLearningUnitsCount,
 	int LowConfidenceLearningUnitsCount,
 	IReadOnlyList<CuratorStatusBreakdownDto> StatusBreakdown,
-	IReadOnlyList<CuratorVideoQueueItemDto> NeedsAttentionVideos);
+	IReadOnlyList<CuratorVideoQueueItemDto> NeedsAttentionVideos,
+	int PendingReviewTotal = 0,
+	int OtherStatusCount = 0,
+	double ReadyRatePercent = 0.0);
 
 public sealed record CuratorStatusBreakdownDto(
 	string Status,
@@ -143,7 +154,8 @@ public sealed record CuratorQuestionBankAnalyticsDto(
 	int PeriodCreatedCount,
 	int PeriodReviewedCount,
 	IReadOnlyList<CuratorQuestionTypeBreakdownDto> TypeDistribution,
-	IReadOnlyList<CuratorDraftQuestionItemDto> RecentDraftQuestions);
+	IReadOnlyList<CuratorDraftQuestionItemDto> RecentDraftQuestions,
+	double PublishedRatePercent = 0.0);
 
 public sealed record CuratorQuestionTypeBreakdownDto(
 	Guid QuestionTypeId,
@@ -151,7 +163,8 @@ public sealed record CuratorQuestionTypeBreakdownDto(
 	string Name,
 	int TotalCount,
 	int PublishedCount,
-	int DraftCount);
+	int DraftCount,
+	double DraftPercent = 0.0);
 
 public sealed record CuratorDraftQuestionItemDto(
 	Guid Id,
@@ -160,7 +173,8 @@ public sealed record CuratorDraftQuestionItemDto(
 	string PromptText,
 	string? KnowledgeUnitExpression,
 	string MediaType,
-	DateTimeOffset CreatedAt);
+	DateTimeOffset CreatedAt,
+	string? JlptLevel = null);
 
 public sealed record CuratorKnowledgeAnalyticsDto(
 	int TotalCollections,
@@ -190,3 +204,47 @@ public sealed record CuratorCollectionSummaryItemDto(
 	bool IsActive,
 	int ItemsCount,
 	DateTimeOffset UpdatedAt);
+
+public sealed record CuratorLearnerActivityAnalyticsDto(
+	int CompletedQuizAttempts,
+	int TotalAnsweredItems,
+	int TotalWrongItems,
+	double AvgQuizAccuracyPercent,
+	int ActiveQuizLearnersCount,
+	int TotalHighErrorQuestionsCount,
+	IReadOnlyList<CuratorLevelPerformanceDto> LevelBreakdown,
+	IReadOnlyList<CuratorLevelErrorCountDto> LevelErrorCounts,
+	IReadOnlyList<CuratorHighErrorQuestionItemDto> HighErrorQuestions);
+
+public sealed record CuratorLevelPerformanceDto(
+	string LevelCode,
+	int AnsweredCount,
+	int CorrectCount,
+	double AccuracyPercent,
+	int LearnersCount);
+
+public sealed record CuratorHighErrorQuestionItemDto(
+	Guid BankQuestionId,
+	string QuestionTypeCode,
+	string QuestionTypeName,
+	string PromptText,
+	string? KnowledgeUnitExpression,
+	string? KnowledgeUnitReading,
+	string JlptLevel,
+	int TotalAnswers,
+	int WrongAnswers,
+	double ErrorRatePercent,
+	int DistinctLearnersWrong);
+
+public sealed record CuratorLevelErrorCountDto(
+	string LevelCode,
+	int QuestionCount);
+
+public sealed record CuratorHighErrorQuestionsResponseDto(
+	int PeriodDays,
+	int TotalCount,
+	int Page,
+	int PageSize,
+	int TotalPages,
+	IReadOnlyList<CuratorLevelErrorCountDto> LevelCounts,
+	IReadOnlyList<CuratorHighErrorQuestionItemDto> Items);

@@ -24,7 +24,30 @@ public sealed record CurationTargetSnapshotDto(
 	int? StartCharIndex = null,
 	int? EndCharIndex = null,
 	string? SelectedOovText = null,
-	string? VideoSourceType = null);
+	string? VideoSourceType = null,
+	Guid? ShadowingSessionId = null,
+	string? ShadowingSessionTitle = null,
+	string? ShadowingMaterialName = null,
+	string? ShadowingMaterialJapaneseName = null,
+	string? ShadowingRoleName = null,
+	string? ShadowingLearnerName = null,
+	decimal? ShadowingOverallScore = null,
+	decimal? ShadowingAccuracyScore = null,
+	decimal? ShadowingPitchSimilarityScore = null,
+	string? ShadowingOverallFeedback = null,
+	int? ShadowingAssessedLineCount = null,
+	int? ShadowingSkippedLineCount = null,
+	Guid? TranscriptSpeakerId = null,
+	Guid? SpeakerId = null,
+	string? SpeakerLabel = null,
+	string? SpeakerName = null,
+	string? SpeakerJapaneseName = null,
+	string? SpeakerThemeColor = null,
+	string? MediaType = null,
+	string? MediaUrl = null,
+	string? MediaMetadata = null,
+	bool? IsActive = null,
+	bool? IsTargetRemoved = null);
 
 public sealed record LearnerTargetContextDto(
 	string? QuestionTitle,
@@ -50,7 +73,24 @@ public sealed record LearnerTargetContextDto(
 	int? StartCharIndex = null,
 	int? EndCharIndex = null,
 	string? SelectedOovText = null,
-	string? VideoSourceType = null);
+	string? VideoSourceType = null,
+	Guid? ShadowingSessionId = null,
+	Guid? ShadowingAttemptId = null,
+	string? ShadowingMaterialName = null,
+	string? ShadowingRoleName = null,
+	decimal? ShadowingOverallScore = null,
+	decimal? ShadowingAccuracyScore = null,
+	decimal? ShadowingPitchSimilarityScore = null,
+	string? ShadowingOverallFeedback = null,
+	bool? HasCuratorReevaluation = null,
+	ShadowingAttemptContextDto? ShadowingContext = null,
+	Guid? TranscriptSpeakerId = null,
+	Guid? SpeakerId = null,
+	string? SpeakerLabel = null,
+	string? SpeakerName = null,
+	string? SpeakerJapaneseName = null,
+	string? SpeakerThemeColor = null,
+	string? SpeakerAvatarUrl = null);
 
 public sealed record LearnerIssueHistoryDto(
 	Guid Id,
@@ -76,6 +116,12 @@ public sealed record LearnerIssueSummaryDto(
 	int ResolvedCount,
 	int DismissedCount);
 
+public sealed record CuratorTargetPreviewDto(
+	string? Headline,
+	string? Subline,
+	string? HighlightText,
+	bool IsHeadlineJapanese);
+
 public sealed record CuratorReportSummaryDto(
 	Guid ReportId,
 	string TargetType,
@@ -89,7 +135,11 @@ public sealed record CuratorReportSummaryDto(
 	int? StartCharIndex = null,
 	int? EndCharIndex = null,
 	string? SelectedOovText = null,
-	string? VideoSourceType = null);
+	string? VideoSourceType = null,
+	string? TargetHeadline = null,
+	string? TargetSubline = null,
+	string? TargetHighlightText = null,
+	bool IsHeadlineJapanese = false);
 
 public sealed record CuratorReportDetailDto(
 	Guid ReportId,
@@ -106,7 +156,8 @@ public sealed record CuratorReportDetailDto(
 	int? StartCharIndex = null,
 	int? EndCharIndex = null,
 	string? SelectedOovText = null,
-	string? VideoSourceType = null);
+	string? VideoSourceType = null,
+	CurationTargetSnapshotDto? ResolvedSnapshot = null);
 
 public sealed record CuratorOovStatDto(
 	Guid VideoId,
@@ -135,7 +186,36 @@ public sealed record IssueFeedbackDto(
 
 public sealed record ReportTargetContextDto(
 	BankQuestionContextDto? QuestionContext,
-	VideoLearningUnitContextDto? VideoContext);
+	VideoLearningUnitContextDto? VideoContext,
+	ShadowingAttemptContextDto? ShadowingContext = null);
+
+public sealed record ShadowingAssessmentSummaryDto(
+	Guid AssessmentId,
+	string Type,
+	decimal? OverallScore,
+	decimal? AccuracyScore,
+	decimal? PitchSimilarityScore,
+	string? OverallFeedback,
+	DateTimeOffset CreatedAt);
+
+public sealed record ShadowingAttemptContextDto(
+	Guid AttemptId,
+	Guid SessionId,
+	string? SessionTitle,
+	string MaterialName,
+	string? MaterialJapaneseName,
+	string? VideoTitle,
+	string? RoleName,
+	string? LearnerName,
+	string AttemptStatus,
+	int TotalLinesCount,
+	int AssessedLinesCount,
+	int SkippedLinesCount,
+	bool HasCuratorReevaluation,
+	ShadowingAssessmentSummaryDto? AutomatedAssessment,
+	ShadowingAssessmentSummaryDto? CuratorAssessment,
+	DateTimeOffset StartedAt,
+	DateTimeOffset? CompletedAt);
 
 public sealed record BankQuestionContextDto(
 	Guid QuestionId,
@@ -147,7 +227,11 @@ public sealed record BankQuestionContextDto(
 	string? TargetExpression,
 	string? TargetReading,
 	string? TargetMeaning,
-	bool IsActive = true);
+	bool IsActive = true,
+	string? MediaType = null,
+	string? MediaUrl = null,
+	string? MediaMetadata = null,
+	DateTimeOffset? UpdatedAt = null);
 
 public sealed record VideoLearningUnitContextDto(
 	Guid? LearningUnitId,
@@ -169,4 +253,11 @@ public sealed record VideoLearningUnitContextDto(
 	string? Expression,
 	string? Meaning,
 	string? Reading = null,
-	string? VideoSourceType = null);
+	string? VideoSourceType = null,
+	Guid? TranscriptSpeakerId = null,
+	Guid? SpeakerId = null,
+	string? SpeakerLabel = null,
+	string? SpeakerName = null,
+	string? SpeakerJapaneseName = null,
+	string? SpeakerThemeColor = null,
+	string? SpeakerAvatarUrl = null);
