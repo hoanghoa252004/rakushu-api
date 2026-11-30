@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Rakushu.Application.Abstractions.Infrastructure.Storage;
 using Rakushu.Application.Abstractions.Infrastructure.VideoImport;
@@ -10,6 +11,13 @@ namespace Rakushu.Infrastructure.VideoImport;
 internal sealed class YtDlpVideoImportService : IVideoImportService
 {
 	private const int PartSizeBytes = 8 * 1024 * 1024;
+
+	// Prefer H.264 (avc1) + AAC (mp4a) in MP4 so Rekognition can consume it without transcoding.
+	private const string PreferredFormat =
+		"bv*[vcodec^=avc1][ext=mp4]+ba[acodec^=mp4a][ext=m4a]" +
+		"/b[vcodec^=avc1][acodec^=mp4a][ext=mp4]" +
+		"/bv*[vcodec^=avc1]+ba" +
+		"/bv*+ba/b";
 
 	private readonly IStorageService _storageService;
 	private readonly YtDlpBinaries _binaries;
@@ -49,7 +57,7 @@ internal sealed class YtDlpVideoImportService : IVideoImportService
 
 			var result = await ytdl.RunVideoDownload(
 				sourceUrl,
-				format: "best[ext=mp4]/bestvideo[ext=mp4]+bestaudio[ext=m4a]/best",
+				format: PreferredFormat,
 				mergeFormat: DownloadMergeFormat.Mp4,
 				ct: cancellationToken,
 				output: output,
@@ -71,6 +79,8 @@ internal sealed class YtDlpVideoImportService : IVideoImportService
 				throw new InvalidOperationException($"yt-dlp failed (Success={result.Success}): {errors}");
 			}
 
+			filePath = await TranscodeToStandardAsync(filePath, workFolder, cancellationToken);
+
 			_logger.LogInformation("Uploading {File} ({Size} bytes) to storage...", filePath, new FileInfo(filePath).Length);
 			return await UploadFileAsync(filePath, cancellationToken);
 		}
@@ -78,6 +88,53 @@ internal sealed class YtDlpVideoImportService : IVideoImportService
 		{
 			try { Directory.Delete(workFolder, recursive: true); } catch { /* best effort cleanup */ }
 		}
+	}
+
+	// Always normalize to H.264 + AAC in MP4 (Rekognition-compatible).
+	private async Task<string> TranscodeToStandardAsync(string filePath, string workFolder, CancellationToken cancellationToken)
+	{
+		var outputPath = Path.Combine(workFolder, $"standard-{Guid.NewGuid():N}.mp4");
+
+		_logger.LogInformation("Transcoding {File} to H.264/AAC MP4...", filePath);
+
+		using var process = new Process
+		{
+			StartInfo = new ProcessStartInfo
+			{
+				FileName = _binaries.FFmpegPath,
+				Arguments = $"-y -hide_banner -loglevel error -i \"{filePath}\" -map 0:v:0 -map 0:a:0? " +
+					"-c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p " +
+					$"-c:a aac -b:a 128k -movflags +faststart \"{outputPath}\"",
+				RedirectStandardOutput = true,
+				RedirectStandardError = true,
+				UseShellExecute = false,
+				CreateNoWindow = true
+			}
+		};
+
+		process.Start();
+		var stdOutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+		var stdErrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+
+		try
+		{
+			await process.WaitForExitAsync(cancellationToken);
+		}
+		catch (OperationCanceledException)
+		{
+			try { process.Kill(entireProcessTree: true); } catch { /* ignore */ }
+			throw;
+		}
+
+		await stdOutTask;
+		var stdErr = await stdErrTask;
+
+		if (process.ExitCode != 0 || !File.Exists(outputPath))
+			throw new InvalidOperationException($"ffmpeg transcode failed (exit {process.ExitCode}): {stdErr}");
+
+		try { File.Delete(filePath); } catch { /* best effort */ }
+
+		return outputPath;
 	}
 
 	private async Task<VideoImportResultDto> UploadFileAsync(string filePath, CancellationToken cancellationToken)
