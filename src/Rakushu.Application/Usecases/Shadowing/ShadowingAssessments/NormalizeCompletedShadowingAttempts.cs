@@ -44,8 +44,10 @@ internal sealed class NormalizeCompletedShadowingAttemptsHandler(
 							ProcessingJobType.ShadowingAudioNormalization,
 							pending.Select(d => d.Id.Value).ToList(),
 							cancellationToken);
-						var jobs = await mediaConvertService.ListNormalizeJobsAsync(
-							logs.Select(l => l.Id).ToList(), cancellationToken);
+						var jobs = await mediaConvertService.GetNormalizeJobsAsync(
+							logs.Where(l => !l.IsFinished && !string.IsNullOrWhiteSpace(l.JobLabel))
+								.ToDictionary(l => l.Id, l => l.JobLabel!),
+							cancellationToken);
 
 						foreach (var detail in pending)
 						{

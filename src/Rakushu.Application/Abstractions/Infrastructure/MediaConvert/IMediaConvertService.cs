@@ -38,9 +38,9 @@ public interface IMediaConvertService
 		string outputKeyWithoutExtension,
 		CancellationToken cancellationToken);
 
-	/// <summary>Lists normalize jobs (by status) whose user metadata jobLogId is in the given set.</summary>
-	Task<IReadOnlyList<NormalizeJobInfo>> ListNormalizeJobsAsync(
-		IReadOnlyCollection<Guid> jobLogIds,
+	/// <summary>Gets normalize jobs by MediaConvert job id (key = jobLogId, value = external job id).</summary>
+	Task<IReadOnlyList<NormalizeJobInfo>> GetNormalizeJobsAsync(
+		IReadOnlyDictionary<Guid, string> jobIdsByLogId,
 		CancellationToken cancellationToken);
 }
 

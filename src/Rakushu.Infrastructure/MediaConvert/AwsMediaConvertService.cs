@@ -1,4 +1,4 @@
-using Amazon.MediaConvert;
+﻿using Amazon.MediaConvert;
 using Amazon.MediaConvert.Model;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
@@ -399,53 +399,30 @@ internal sealed class AwsMediaConvertService : IMediaConvertService
 		return response.Job.Id;
 	}
 
-	public async Task<IReadOnlyList<NormalizeJobInfo>> ListNormalizeJobsAsync(
-		IReadOnlyCollection<Guid> jobLogIds,
+	public async Task<IReadOnlyList<NormalizeJobInfo>> GetNormalizeJobsAsync(
+		IReadOnlyDictionary<Guid, string> jobIdsByLogId,
 		CancellationToken cancellationToken)
 	{
-		const int maxPagesPerStatus = 25;
-		var wanted = jobLogIds.Select(i => i.ToString()).ToHashSet();
 		var result = new List<NormalizeJobInfo>();
-		if (wanted.Count == 0)
-			return result;
 
-		var statuses = new (JobStatus Status, NormalizeJobStatus Mapped)[]
+		foreach (var (logId, jobId) in jobIdsByLogId)
 		{
-			(JobStatus.SUBMITTED, NormalizeJobStatus.InProgress),
-			(JobStatus.PROGRESSING, NormalizeJobStatus.InProgress),
-			(JobStatus.COMPLETE, NormalizeJobStatus.Complete),
-			(JobStatus.ERROR, NormalizeJobStatus.Failed),
-			(JobStatus.CANCELED, NormalizeJobStatus.Failed)
-		};
-
-		foreach (var (status, mapped) in statuses)
-		{
-			string? nextToken = null;
-			for (var page = 0; page < maxPagesPerStatus; page++)
+			Job job;
+			try
 			{
-				var response = await _mediaConvert.ListJobsAsync(new ListJobsRequest
-				{
-					Status = status,
-					Order = Order.DESCENDING,
-					MaxResults = 20,
-					NextToken = nextToken
-				}, cancellationToken);
-
-				foreach (var job in response.Jobs ?? [])
-				{
-					if (job.UserMetadata is null
-						|| !job.UserMetadata.TryGetValue(PurposeMetadataKey, out var purpose) || purpose != NormalizePurpose
-						|| !job.UserMetadata.TryGetValue(JobLogIdMetadataKey, out var logId)
-						|| !wanted.Contains(logId))
-						continue;
-
-					result.Add(new NormalizeJobInfo(Guid.Parse(logId), mapped, job.ErrorMessage, job.Id, SerializeJob(job)));
-				}
-
-				nextToken = response.NextToken;
-				if (string.IsNullOrEmpty(nextToken))
-					break;
+				job = (await _mediaConvert.GetJobAsync(new GetJobRequest { Id = jobId }, cancellationToken)).Job;
 			}
+			catch (NotFoundException)
+			{
+				result.Add(new NormalizeJobInfo(logId, NormalizeJobStatus.Failed, $"MediaConvert job {jobId} not found.", jobId));
+				continue;
+			}
+
+			var mapped = job.Status == JobStatus.COMPLETE ? NormalizeJobStatus.Complete
+				: job.Status == JobStatus.ERROR || job.Status == JobStatus.CANCELED ? NormalizeJobStatus.Failed
+				: NormalizeJobStatus.InProgress;
+
+			result.Add(new NormalizeJobInfo(logId, mapped, job.ErrorMessage, job.Id, SerializeJob(job)));
 		}
 
 		return result;
