@@ -14,7 +14,7 @@ internal sealed class AwsMediaConvertService : IMediaConvertService
 	private const int MaxConcurrentJobs = 5;
 	// Compensates the observed clip drift: start was ~0.5s too early, end was ~0.5s cut off.
 	private const double StartPaddingSeconds = 0.1;
-	private const double EndPaddingSeconds = 0.5;
+	private const double EndPaddingSeconds = 1;
 	private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
 	private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(2);
 	private static readonly SemaphoreSlim JobSlots = new(MaxConcurrentJobs, MaxConcurrentJobs);
