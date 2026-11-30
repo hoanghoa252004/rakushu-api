@@ -18,6 +18,8 @@ using Rakushu.Domain.Entities.Srs.QuizAttempt.QuizAttemptItem;
 using Rakushu.Domain.Entities.Srs.SavedItem;
 using Rakushu.Domain.Entities.Srs.SavedItem.SrsSchedule;
 using Rakushu.Application.Usecases.Learning.Srs.QuizAttempt.SubmitQuizAttempt;
+using Rakushu.Application.Usecases.Subscription.SubscriptionUsage;
+using Rakushu.Domain.Entities.Subscriptions.Entitlement;
 
 using BankQuestionEntity = Rakushu.Domain.Entities.Srs.BankQuestion.BankQuestion;
 using QuizEntity = Rakushu.Domain.Entities.Srs.Quiz.Quiz;
@@ -41,6 +43,7 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 	private readonly ICurrentUserContext _currentUserContext;
 	private readonly ISystemClock _systemClock;
 	private readonly IUnitOfWork _unitOfWork;
+	private readonly ISubscriptionUsageGuard _subscriptionUsageGuard;
 
 	public CreateQuizAttemptHandler(
 		ISavedItemRepository savedItemRepository,
@@ -53,7 +56,8 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 		IQuizAttemptSrsService quizAttemptSrsService,
 		ICurrentUserContext currentUserContext,
 		ISystemClock systemClock,
-		IUnitOfWork unitOfWork)
+		IUnitOfWork unitOfWork,
+		ISubscriptionUsageGuard subscriptionUsageGuard)
 	{
 		_savedItemRepository = savedItemRepository;
 		_bankQuestionRepository = bankQuestionRepository;
@@ -66,6 +70,7 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 		_currentUserContext = currentUserContext;
 		_systemClock = systemClock;
 		_unitOfWork = unitOfWork;
+		_subscriptionUsageGuard = subscriptionUsageGuard;
 	}
 
 	public async Task<Result<CreateQuizAttemptResultDto>> Handle(
@@ -148,6 +153,10 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 			var quizResult = QuizEntity.Create(userId, now);
 			if (quizResult.IsFailure)
 				return Result.Failure<CreateQuizAttemptResultDto>(quizResult.Error);
+
+			var usageResult = await _subscriptionUsageGuard.ConsumeAsync(userId, LimitUnit.Quiz, cancellationToken);
+			if (usageResult.IsFailure)
+				return Result.Failure<CreateQuizAttemptResultDto>(usageResult.Error);
 
 			var quiz = quizResult.Value;
 			int position = 1;

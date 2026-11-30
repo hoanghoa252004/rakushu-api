@@ -114,4 +114,24 @@ public sealed class SubscriptionUsage : Entity<SubscriptionUsageId>
 
 		return Result.Success();
 	}
+
+	public bool IsAvailableAt(DateTimeOffset now)
+		=> !IsExpired && !IsCanceled && PeriodStart <= now && now < PeriodEnd;
+
+	public bool HasRemainingQuota => UsedValue < MaxValue;
+
+	public Result Consume(DateTimeOffset now)
+	{
+		if (!IsAvailableAt(now))
+			return Result.Failure(SubscriptionUsageErrors.NotAvailable);
+
+		if (!HasRemainingQuota)
+			return Result.Failure(SubscriptionUsageErrors.QuotaExceeded);
+
+		UsedValue++;
+		IsOverLimit = UsedValue >= MaxValue;
+		UpdatedAt = now;
+
+		return Result.Success();
+	}
 }

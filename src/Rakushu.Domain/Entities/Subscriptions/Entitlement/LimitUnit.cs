@@ -41,13 +41,21 @@ public enum LimitUnit
 	// 10 quizzes / day
 
 
-	Character = 4,
+	ShadowingMaterial = 4,
 	// Hajime - 初め
-	// 1 characters / total
+	// 3 shadowing materials / total
 	//
 	// Manabu - 学ぶ
-	// 5 characters / day
+	// 5 shadowing materials / day
 	//
 	// Jōtatsu - 上達
-	// 10 characters / day
+	// 10 shadowing materials / day
+
+	ShadowingPractice = 5,
+	// Hajime - 初め
+	// 3 shadowing practices / total
+	// Manabu - 学ぶ
+	// 5 shadowing practices / day
+	// Jōtatsu - 上達
+	// 10 shadowing practices / day
 }

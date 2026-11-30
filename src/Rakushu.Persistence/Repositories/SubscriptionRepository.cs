@@ -64,6 +64,24 @@ public sealed class SubscriptionRepository : BaseRepository<Subscription, Subscr
 		return (items, total);
 	}
 
+	public async Task<IReadOnlyList<Subscription>> GetActiveByUserAsync(
+		UserId userId,
+		DateTimeOffset now,
+		CancellationToken cancellationToken = default)
+	{
+		return await _context.Subscriptions
+			.Where(s => s.UserId == userId
+				&& s.Status == SubscriptionStatus.Active
+				&& s.StartAt <= now
+				&& s.EndAt > now)
+			.Include(s => s.SubscriptionUsages)
+			.Include(s => s.Plan)
+				.ThenInclude(p => p.Entitlements)
+			.OrderBy(s => s.StartAt)
+			.AsSplitQuery()
+			.ToListAsync(cancellationToken);
+	}
+
 	public override async Task<Subscription?> GetByIdAsync(SubscriptionId id, CancellationToken cancellationToken = default)
 	{
 		return await _context.Subscriptions

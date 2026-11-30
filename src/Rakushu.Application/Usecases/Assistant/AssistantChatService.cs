@@ -2,6 +2,8 @@ using Rakushu.Application.Abstractions.Infrastructure.Ai;
 using Rakushu.Application.Abstractions.Infrastructure.Authentication;
 using Rakushu.Application.Abstractions.Infrastructure.Rag;
 using Rakushu.Application.Abstractions.Infrastructure.Storage;
+using Rakushu.Application.Usecases.Subscription.SubscriptionUsage;
+using Rakushu.Domain.Entities.Subscriptions.Entitlement;
 using Rakushu.Domain.Common.Contract;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Assisstant.Attachment;
@@ -53,7 +55,8 @@ public sealed class AssistantChatService(
 	IEmbeddingService embeddingService,
 	IStorageService storageService,
 	IAiService aiService,
-	IUnitOfWork unitOfWork)
+	IUnitOfWork unitOfWork,
+	ISubscriptionUsageGuard subscriptionUsageGuard)
 {
 	public const int RecentMessageCount = 10;
 	public const int SimilarMessageCount = 5;
@@ -118,6 +121,10 @@ public sealed class AssistantChatService(
 
 		var saved = await unitOfWork.ExecuteAsync(async () =>
 		{
+			var usageResult = await subscriptionUsageGuard.ConsumeAsync(learnerId, LimitUnit.Chat, cancellationToken);
+			if (usageResult.IsFailure)
+				return Result.Failure<(Conversation, Message)>(usageResult.Error);
+
 			var conversation = await conversationRepository.GetByLearnerAndVideoAsync(
 				learnerId, videoId, cancellationToken);
 			if (conversation is null)

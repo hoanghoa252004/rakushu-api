@@ -16,4 +16,9 @@ public interface ISubscriptionRepository : IBaseRepository<Subscription, Subscri
 		int pageNumber,
 		int pageSize,
 		CancellationToken cancellationToken = default);
+
+	Task<IReadOnlyList<Subscription>> GetActiveByUserAsync(
+		Identity.User.UserId userId,
+		DateTimeOffset now,
+		CancellationToken cancellationToken = default);
 }

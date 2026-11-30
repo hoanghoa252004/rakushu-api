@@ -169,7 +169,9 @@ internal sealed class CreateProfileHandler : IRequestHandler<CreateProfileComman
 
 			// 5. If have any free plan, set usr to free plan
 			var freePlan = (await _planRepository.GetAllAsync(cancellationToken))
-							.SingleOrDefault(p => p.Price == 0);
+							.Where(p => p.Price == 0 && p.IsActive)
+							.OrderByDescending(p => p.UpdatedAt)
+							.FirstOrDefault();
 
 			if(freePlan != null)
 			{

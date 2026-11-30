@@ -1,6 +1,8 @@
 using FluentValidation;
 using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Authentication;
+using Rakushu.Application.Usecases.Subscription.SubscriptionUsage;
+using Rakushu.Domain.Entities.Subscriptions.Entitlement;
 using Rakushu.Domain.Common.Contract;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Shadowing.ShadowingRole;
@@ -67,7 +69,8 @@ internal sealed class JoinShadowingSessionHandler(
 	IShadowingSessionMemberRepository memberRepository,
 	IShadowingRoleRepository roleRepository,
 	ICurrentUserContext currentUser,
-	IUnitOfWork unitOfWork)
+	IUnitOfWork unitOfWork,
+	ISubscriptionUsageGuard subscriptionUsageGuard)
 	: IRequestHandler<JoinShadowingSessionCommand, Result<Guid>>
 {
 	public async Task<Result<Guid>> Handle(JoinShadowingSessionCommand request, CancellationToken cancellationToken)
@@ -98,6 +101,10 @@ internal sealed class JoinShadowingSessionHandler(
 			if (await sessionRepository.HasScheduleConflictAsync(
 				userId, session.ScheduledStartAt, duration.Value, session.Id, cancellationToken))
 				return Result.Failure<Guid>(ShadowingSessionErrors.ScheduleConflict);
+
+			var usageResult = await subscriptionUsageGuard.ConsumeAsync(userId, LimitUnit.ShadowingPractice, cancellationToken);
+			if (usageResult.IsFailure)
+				return Result.Failure<Guid>(usageResult.Error);
 
 			var member = ShadowingSessionMember.CreatePublicJoin(session.Id, userId, DateTimeOffset.UtcNow);
 			memberRepository.Add(member);

@@ -2,6 +2,8 @@ using FluentValidation;
 using MediatR;
 using Rakushu.Application.Common.Parsing;
 using Rakushu.Application.Abstractions.Infrastructure.Authentication;
+using Rakushu.Application.Usecases.Subscription.SubscriptionUsage;
+using Rakushu.Domain.Entities.Subscriptions.Entitlement;
 using Rakushu.Domain.Common.Contract;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Material.Video;
@@ -31,7 +33,8 @@ internal sealed class CreateShadowingSessionHandler(
 	IShadowingMaterialRepository materialRepository,
 	IVideoRepository videoRepository,
 	ICurrentUserContext currentUser,
-	IUnitOfWork unitOfWork)
+	IUnitOfWork unitOfWork,
+	ISubscriptionUsageGuard subscriptionUsageGuard)
 	: IRequestHandler<CreateShadowingSessionCommand, Result<Guid>>
 {
 	public async Task<Result<Guid>> Handle(CreateShadowingSessionCommand request, CancellationToken cancellationToken)
@@ -66,6 +69,10 @@ internal sealed class CreateShadowingSessionHandler(
 			if (await repository.HasScheduleConflictAsync(
 				userId, request.ScheduledStartAt, video.Duration, null, cancellationToken))
 				return Result.Failure<Guid>(ShadowingSessionErrors.ScheduleConflict);
+
+			var usageResult = await subscriptionUsageGuard.ConsumeAsync(userId, LimitUnit.ShadowingPractice, cancellationToken);
+			if (usageResult.IsFailure)
+				return Result.Failure<Guid>(usageResult.Error);
 
 			var created = ShadowingSession.Create(
 				material.Id, userId, request.Title, visibility.Value, request.ScheduledStartAt, DateTimeOffset.UtcNow);

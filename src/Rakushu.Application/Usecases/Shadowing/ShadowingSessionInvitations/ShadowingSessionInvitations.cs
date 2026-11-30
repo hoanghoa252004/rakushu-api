@@ -5,6 +5,9 @@ using Rakushu.Application.Common.Parsing;
 using Rakushu.Application.Abstractions.Infrastructure.Authentication;
 using Rakushu.Application.Common.Pagination;
 using Rakushu.Application.Usecases.Shadowing.ShadowingSessions;
+using Rakushu.Application.Usecases.Subscription.SubscriptionUsage;
+using Rakushu.Domain.Entities.Subscriptions.Entitlement;
+using Rakushu.Domain.Entities.Subscriptions.Subscription.SubscriptionUsage;
 using Rakushu.Domain.Common.Contract;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Identity.User;
@@ -34,7 +37,8 @@ internal sealed class CreateShadowingSessionInvitationsHandler(
 	IShadowingSessionInvitationRepository invitationRepository,
 	IUserRepository userRepository,
 	ICurrentUserContext currentUser,
-	IUnitOfWork unitOfWork)
+	IUnitOfWork unitOfWork,
+	ISubscriptionUsageGuard subscriptionUsageGuard)
 	: IRequestHandler<CreateShadowingSessionInvitationsCommand, Result<IReadOnlyList<Guid>>>
 {
 	public async Task<Result<IReadOnlyList<Guid>>> Handle(
@@ -68,6 +72,8 @@ internal sealed class CreateShadowingSessionInvitationsHandler(
 					return Result.Failure<IReadOnlyList<Guid>>(ShadowingSessionInvitationErrors.AlreadyMember);
 				if (await invitationRepository.PendingExistsAsync(session.Id, learnerId, cancellationToken))
 					return Result.Failure<IReadOnlyList<Guid>>(ShadowingSessionInvitationErrors.AlreadyInvited);
+				if ((await subscriptionUsageGuard.CheckAsync(learnerId, LimitUnit.ShadowingPractice, cancellationToken)).IsFailure)
+					return Result.Failure<IReadOnlyList<Guid>>(SubscriptionUsageErrors.InviteeQuotaUnavailable);
 
 				created.Add(ShadowingSessionInvitation.Create(session.Id, session.HostId, learnerId, now, expiredAt));
 			}
@@ -99,7 +105,8 @@ internal sealed class RespondShadowingSessionInvitationHandler(
 	IShadowingSessionMemberRepository memberRepository,
 	IShadowingRoleRepository roleRepository,
 	ICurrentUserContext currentUser,
-	IUnitOfWork unitOfWork)
+	IUnitOfWork unitOfWork,
+	ISubscriptionUsageGuard subscriptionUsageGuard)
 	: IRequestHandler<RespondShadowingSessionInvitationCommand, Result>
 {
 	public async Task<Result> Handle(RespondShadowingSessionInvitationCommand request, CancellationToken cancellationToken)
@@ -142,6 +149,11 @@ internal sealed class RespondShadowingSessionInvitationHandler(
 					invitation.LearnerId, session.ScheduledStartAt, duration.Value, session.Id, cancellationToken))
 					return Result.Failure(ShadowingSessionErrors.ScheduleConflict);
 
+				var usageResult = await subscriptionUsageGuard.ConsumeAsync(
+					invitation.LearnerId, LimitUnit.ShadowingPractice, cancellationToken);
+				if (usageResult.IsFailure)
+					return usageResult;
+
 				invitation.Respond(status.Value, now);
 
 				memberRepository.Add(ShadowingSessionMember.CreateFromInvitation(
@@ -178,7 +190,8 @@ internal sealed class UpdateShadowingSessionInvitationHandler(
 	IShadowingSessionMemberRepository memberRepository,
 	IUserRepository userRepository,
 	ICurrentUserContext currentUser,
-	IUnitOfWork unitOfWork)
+	IUnitOfWork unitOfWork,
+	ISubscriptionUsageGuard subscriptionUsageGuard)
 	: IRequestHandler<UpdateShadowingSessionInvitationCommand, Result>
 {
 	public async Task<Result> Handle(UpdateShadowingSessionInvitationCommand request, CancellationToken cancellationToken)
@@ -207,6 +220,8 @@ internal sealed class UpdateShadowingSessionInvitationHandler(
 				return Result.Failure(ShadowingSessionInvitationErrors.AlreadyMember);
 			if (await invitationRepository.PendingExistsAsync(invitation.ShadowingSessionId, learnerId, cancellationToken))
 				return Result.Failure(ShadowingSessionInvitationErrors.AlreadyInvited);
+			if ((await subscriptionUsageGuard.CheckAsync(learnerId, LimitUnit.ShadowingPractice, cancellationToken)).IsFailure)
+				return Result.Failure(SubscriptionUsageErrors.InviteeQuotaUnavailable);
 
 			return invitation.ChangeLearner(learnerId, DateTimeOffset.UtcNow);
 		}, cancellationToken);

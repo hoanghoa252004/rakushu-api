@@ -47,6 +47,7 @@ public static class ApplicationServiceCollectionExtentions
 		services.AddScoped<IQuizAttemptFeedbackService, QuizAttemptFeedbackService>();
 		services.AddScoped<IQuizAttemptSrsService, QuizAttemptSrsService>();
 		services.AddScoped<IFlashcardSrsService, FlashcardSrsService>();
+		services.AddScoped<Rakushu.Application.Usecases.Subscription.SubscriptionUsage.ISubscriptionUsageGuard, Rakushu.Application.Usecases.Subscription.SubscriptionUsage.SubscriptionUsageGuard>();
 
 		return services;
 	}

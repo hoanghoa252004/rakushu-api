@@ -1,6 +1,8 @@
 using FluentValidation;
 using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Authentication;
+using Rakushu.Application.Usecases.Subscription.SubscriptionUsage;
+using Rakushu.Domain.Entities.Subscriptions.Entitlement;
 using Rakushu.Domain.Common.Contract;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Identity.Role;
@@ -36,7 +38,8 @@ internal sealed class CreateShadowingMaterialHandler(
 	IShadowingRoleRepository roleRepository,
 	IVideoRepository videoRepository,
 	ICurrentUserContext currentUserContext,
-	IUnitOfWork unitOfWork)
+	IUnitOfWork unitOfWork,
+	ISubscriptionUsageGuard subscriptionUsageGuard)
 	: IRequestHandler<CreateShadowingMaterialCommand, Result<Guid>>
 {
 	public async Task<Result<Guid>> Handle(CreateShadowingMaterialCommand request, CancellationToken cancellationToken)
@@ -59,6 +62,11 @@ internal sealed class CreateShadowingMaterialHandler(
 
 				if (await repository.HasProcessingByLearnerAsync(currentUserContext.UserId, cancellationToken))
 					return Result.Failure<Guid>(ShadowingMaterialErrors.ProcessingMaterialExists);
+
+				var usageResult = await subscriptionUsageGuard.ConsumeAsync(
+					currentUserContext.UserId, LimitUnit.ShadowingMaterial, cancellationToken);
+				if (usageResult.IsFailure)
+					return Result.Failure<Guid>(usageResult.Error);
 			}
 			else if (currentUserContext.Role != RoleCodes.LinguisticCurator)
 				return Result.Failure<Guid>(ShadowingMaterialErrors.LearnerNotAllowed);

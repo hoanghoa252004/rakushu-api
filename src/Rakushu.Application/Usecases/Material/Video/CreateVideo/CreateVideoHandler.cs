@@ -2,6 +2,8 @@ using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Authentication;
 using Rakushu.Application.Abstractions.Infrastructure.Clock;
 using Rakushu.Application.Abstractions.Infrastructure.Storage;
+using Rakushu.Application.Usecases.Subscription.SubscriptionUsage;
+using Rakushu.Domain.Entities.Subscriptions.Entitlement;
 using Rakushu.Domain.Common.Contract;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Identity.Role;
@@ -24,19 +26,22 @@ internal sealed class CreateVideoHandler : IRequestHandler<CreateVideoCommand, R
 	private readonly ISystemClock _systemClock;
 	private readonly ICurrentUserContext _currentUserContext;
 	private readonly IStorageService _storageService;
+	private readonly ISubscriptionUsageGuard _subscriptionUsageGuard;
 
 	public CreateVideoHandler(
 		IVideoRepository repository,
 		IUnitOfWork unitOfWork,
 		ISystemClock systemClock,
 		ICurrentUserContext currentUserContext,
-		IStorageService storageService)
+		IStorageService storageService,
+		ISubscriptionUsageGuard subscriptionUsageGuard)
 	{
 		_repository = repository;
 		_unitOfWork = unitOfWork;
 		_systemClock = systemClock;
 		_currentUserContext = currentUserContext;
 		_storageService = storageService;
+		_subscriptionUsageGuard = subscriptionUsageGuard;
 	}
 
 	public async Task<Result<Guid>> Handle(CreateVideoCommand request, CancellationToken cancellationToken)
@@ -72,6 +77,14 @@ internal sealed class CreateVideoHandler : IRequestHandler<CreateVideoCommand, R
 			else if (string.IsNullOrWhiteSpace(request.StorageKeyOfVideo))
 			{
 				return Result.Failure<Guid>(VideoErrors.StorageKeyOfVideoRequired);
+			}
+
+			if (_currentUserContext.Role == RoleCodes.Learner)
+			{
+				var usageResult = await _subscriptionUsageGuard.ConsumeAsync(
+					_currentUserContext.UserId, LimitUnit.Video, cancellationToken);
+				if (usageResult.IsFailure)
+					return Result.Failure<Guid>(usageResult.Error);
 			}
 
 			var now = _systemClock.UtcNow;
