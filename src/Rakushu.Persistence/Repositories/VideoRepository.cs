@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Rakushu.Domain.Entities.Material.Bunsetsu;
 using Rakushu.Domain.Entities.Material.Token;
 using Rakushu.Domain.Entities.Material.Transcript;
@@ -159,7 +159,7 @@ public sealed class VideoRepository : BaseRepository<Video, VideoId>, IVideoRepo
 			.ToListAsync(cancellationToken);
 	}
 
-	public async Task<IReadOnlyList<Video>> GetProcessingVideosWithReviewedTranscriptAsync(
+	public async Task<IReadOnlyList<Video>> GetProcessingVideosWithNlpCompletedForMatchingAsync(
 		int batchSize,
 		CancellationToken cancellationToken = default)
 	{
@@ -190,6 +190,8 @@ public sealed class VideoRepository : BaseRepository<Video, VideoId>, IVideoRepo
 				v.Transcript != null &&
 				v.Transcript.IsReviewed
 				&& v.Transcript.TranscriptSegments.All(s => s.LearningUnits.Any() == false)
+				// Chỉ matching khi NLP đã xong (Bunsetsu/Token được lưu cùng transaction của job NLP).
+				&& v.Transcript.TranscriptSegments.Any(s => s.Bunsetsus.Any())
 				&& !matchedVideoIds.Contains(v.Id))
 			.OrderBy(v => v.CreatedAt)
 			.Take(batchSize)

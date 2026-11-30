@@ -1,3 +1,6 @@
+using FFMpegCore;
+using FFMpegCore.Extensions.Downloader;
+using FFMpegCore.Extensions.Downloader.Enums;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -10,6 +13,7 @@ internal sealed class YtDlpBinaries
 {
 	public string YtDlpPath { get; set; } = "yt-dlp";
 	public string FFmpegPath { get; set; } = "ffmpeg";
+	public string? BinariesFolder { get; set; }
 	public string? DenoPath { get; set; }
 }
 
@@ -44,6 +48,18 @@ internal sealed class YtDlpBinariesInitializer(
 			}
 			else
 				await RunStepAsync("ffmpeg", folder, () => Utils.DownloadFFmpeg(folder));
+
+			// ffprobe (used by FFMpegCore to inspect downloaded videos)
+			var ffOptions = new FFOptions { BinaryFolder = folder };
+			var ffprobePath = Path.Combine(folder, OperatingSystem.IsWindows() ? "ffprobe.exe" : "ffprobe");
+			if (File.Exists(ffprobePath))
+				logger.LogInformation("ffprobe already exists, reused.");
+			else
+				await RunStepAsync("ffprobe", folder, () => FFMpegDownloader.DownloadBinariesAsync(
+					FFMpegVersions.LatestAvailable, FFMpegBinaries.FFProbe, ffOptions, null, cancellationToken));
+
+			GlobalFFOptions.Configure(ffOptions);
+			binaries.BinariesFolder = folder;
 
 			// for YouTube downloads
 			var denoPath = Path.Combine(folder, OperatingSystem.IsWindows() ? "deno.exe" : "deno");

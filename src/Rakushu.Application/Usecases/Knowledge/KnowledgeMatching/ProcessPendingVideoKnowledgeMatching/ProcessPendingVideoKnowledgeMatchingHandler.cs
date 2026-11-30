@@ -54,7 +54,7 @@ public sealed class ProcessPendingVideoKnowledgeMatchingHandler
 		{
 			// 1. Lấy tối đa 1 video cần xử lý.
 			var videos = await _videoRepository
-				.GetProcessingVideosWithReviewedTranscriptAsync(
+				.GetProcessingVideosWithNlpCompletedForMatchingAsync(
 					1,
 					cancellationToken);
 

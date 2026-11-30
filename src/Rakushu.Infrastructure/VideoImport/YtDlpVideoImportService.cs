@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using FFMpegCore;
 using Microsoft.Extensions.Logging;
 using Rakushu.Application.Abstractions.Infrastructure.Storage;
 using Rakushu.Application.Abstractions.Infrastructure.VideoImport;
@@ -79,7 +79,7 @@ internal sealed class YtDlpVideoImportService : IVideoImportService
 				throw new InvalidOperationException($"yt-dlp failed (Success={result.Success}): {errors}");
 			}
 
-			filePath = await TranscodeToStandardAsync(filePath, workFolder, cancellationToken);
+			filePath = await EnsureCompatibleAsync(filePath, workFolder, cancellationToken);
 
 			_logger.LogInformation("Uploading {File} ({Size} bytes) to storage...", filePath, new FileInfo(filePath).Length);
 			return await UploadFileAsync(filePath, cancellationToken);
@@ -90,47 +90,49 @@ internal sealed class YtDlpVideoImportService : IVideoImportService
 		}
 	}
 
-	// Always normalize to H.264 + AAC in MP4 (Rekognition-compatible).
-	private async Task<string> TranscodeToStandardAsync(string filePath, string workFolder, CancellationToken cancellationToken)
+	// Rekognition Video only supports H.264 in MP4/MOV containers.
+	private async Task<string> EnsureCompatibleAsync(string filePath, string workFolder, CancellationToken cancellationToken)
 	{
+		var analysis = await FFProbe.AnalyseAsync(filePath, cancellationToken: cancellationToken);
+
+		var formatName = analysis.Format.FormatName ?? string.Empty;
+		var videoCodec = analysis.PrimaryVideoStream?.CodecName;
+		var audioCodec = analysis.PrimaryAudioStream?.CodecName;
+
+		_logger.LogInformation(
+			"ffprobe result. Format={Format}, Video={Video}, Audio={Audio}",
+			formatName, videoCodec, audioCodec);
+
+		if (videoCodec is null)
+			throw new InvalidOperationException("Downloaded file has no video stream.");
+
+		var isMp4Container = formatName.Contains("mp4", StringComparison.OrdinalIgnoreCase)
+			|| formatName.Contains("mov", StringComparison.OrdinalIgnoreCase);
+		var isH264 = string.Equals(videoCodec, "h264", StringComparison.OrdinalIgnoreCase);
+		var hasAudio = audioCodec is not null;
+		var isAac = string.Equals(audioCodec, "aac", StringComparison.OrdinalIgnoreCase);
+
+		if (isMp4Container && isH264 && (!hasAudio || isAac))
+		{
+			_logger.LogInformation("Video is already H.264/AAC MP4, skipping transcode.");
+			return filePath;
+		}
+
 		var outputPath = Path.Combine(workFolder, $"standard-{Guid.NewGuid():N}.mp4");
+		var videoArgs = isH264 ? "-c:v copy" : "-c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p";
+		var audioArgs = !hasAudio ? "-an" : isAac ? "-c:a copy" : "-c:a aac -b:a 128k";
 
-		_logger.LogInformation("Transcoding {File} to H.264/AAC MP4...", filePath);
+		_logger.LogInformation("Transcoding to H.264/AAC MP4 ({Video} {Audio})...", videoArgs, audioArgs);
 
-		using var process = new Process
-		{
-			StartInfo = new ProcessStartInfo
-			{
-				FileName = _binaries.FFmpegPath,
-				Arguments = $"-y -hide_banner -loglevel error -i \"{filePath}\" -map 0:v:0 -map 0:a:0? " +
-					"-c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p " +
-					$"-c:a aac -b:a 128k -movflags +faststart \"{outputPath}\"",
-				RedirectStandardOutput = true,
-				RedirectStandardError = true,
-				UseShellExecute = false,
-				CreateNoWindow = true
-			}
-		};
+		var result = await FFMpegArguments
+			.FromFileInput(filePath)
+			.OutputToFile(outputPath, overwrite: true, options => options
+				.WithCustomArgument($"-map 0:v:0 -map 0:a:0? {videoArgs} {audioArgs} -movflags +faststart"))
+			.CancellableThrough(cancellationToken)
+			.ProcessAsynchronously();
 
-		process.Start();
-		var stdOutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-		var stdErrTask = process.StandardError.ReadToEndAsync(cancellationToken);
-
-		try
-		{
-			await process.WaitForExitAsync(cancellationToken);
-		}
-		catch (OperationCanceledException)
-		{
-			try { process.Kill(entireProcessTree: true); } catch { /* ignore */ }
-			throw;
-		}
-
-		await stdOutTask;
-		var stdErr = await stdErrTask;
-
-		if (process.ExitCode != 0 || !File.Exists(outputPath))
-			throw new InvalidOperationException($"ffmpeg transcode failed (exit {process.ExitCode}): {stdErr}");
+		if (!File.Exists(outputPath))
+			throw new InvalidOperationException($"ffmpeg transcode failed: {result}");
 
 		try { File.Delete(filePath); } catch { /* best effort */ }
 

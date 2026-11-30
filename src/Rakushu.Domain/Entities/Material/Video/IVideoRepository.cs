@@ -1,4 +1,4 @@
-using Rakushu.Domain.Common.Contract;
+﻿using Rakushu.Domain.Common.Contract;
 using Rakushu.Domain.Entities.Material.Bunsetsu;
 using Rakushu.Domain.Entities.Material.Token;
 using Rakushu.Domain.Entities.Material.Transcript;
@@ -25,7 +25,7 @@ public interface IVideoRepository : IBaseRepository<Video, VideoId>
 	Task<Video?> GetByTranscriptSegmentIdAsync(TranscriptSegmentId segmentId, CancellationToken cancellationToken = default);
 	Task<Video?> GetByBunsetsuIdAsync(BunsetsuId bunsetsuId, CancellationToken cancellationToken = default);
 	Task<Video?> GetByTokenIdAsync(TokenId tokenId, CancellationToken cancellationToken = default);
-	Task<IReadOnlyList<Video>> GetProcessingVideosWithReviewedTranscriptAsync(
+	Task<IReadOnlyList<Video>> GetProcessingVideosWithNlpCompletedForMatchingAsync(
 		int batchSize,
 	CancellationToken cancellationToken = default);
 
