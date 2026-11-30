@@ -1,3 +1,5 @@
+using Rakushu.Domain.Entities.Srs.QuestionType;
+
 namespace Rakushu.Application.Usecases.Learning.Srs.QuestionType;
 
 public sealed record QuestionTypeDto(
@@ -6,4 +8,9 @@ public sealed record QuestionTypeDto(
 	string Name,
 	string? Description,
 	int ExpectedDurationSeconds,
-	bool IsActive);
+	bool IsActive,
+	int QuestionCount = 0,
+	DateTimeOffset? CreatedAt = null,
+	DateTimeOffset? UpdatedAt = null,
+	QuestionAnswerMode AnswerMode = QuestionAnswerMode.MultipleChoice,
+	QuestionSrsStage SrsStage = QuestionSrsStage.Recognition);

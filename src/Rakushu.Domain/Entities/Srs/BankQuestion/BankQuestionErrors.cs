@@ -37,6 +37,12 @@ public static class BankQuestionErrors
 	public static readonly Error QuestionTypeNotFound = Error.NotFound(
 		"BANK_QUESTION.QUESTION_TYPE_NOT_FOUND", "The specified question type does not exist.");
 
+	public static readonly Error QuestionTypeInactive = Error.Validation(
+		"BANK_QUESTION.QUESTION_TYPE_INACTIVE", "Cannot create a question under an inactive question type.");
+
+	public static readonly Error ChoicesRequiredForMultipleChoice = Error.Validation(
+		"BANK_QUESTION.CHOICES_REQUIRED", "Multiple-choice questions require at least 2 answer choices.");
+
 	public static readonly Error AlreadyArchived = Error.Validation(
 		"BANK_QUESTION.ALREADY_ARCHIVED", "This bank question has been archived (soft-deleted) and cannot be modified or published.");
 }

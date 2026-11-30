@@ -35,6 +35,22 @@ internal sealed class QuestionTypeConfiguration : IEntityTypeConfiguration<Quest
 			.HasDefaultValue(15)
 			.IsRequired();
 
+		builder.Property(qt => qt.AnswerMode)
+			.HasColumnName("answer_mode")
+			.HasMaxLength(30)
+			.HasConversion<string>()
+			.IsRequired()
+			.HasDefaultValue(QuestionAnswerMode.MultipleChoice)
+			.HasSentinel(QuestionAnswerMode.MultipleChoice);
+
+		builder.Property(qt => qt.SrsStage)
+			.HasColumnName("srs_stage")
+			.HasMaxLength(30)
+			.HasConversion<string>()
+			.IsRequired()
+			.HasDefaultValue(QuestionSrsStage.Recognition)
+			.HasSentinel(QuestionSrsStage.Recognition);
+
 		builder.Property(qt => qt.IsActive)
 			.IsRequired()
 			.HasDefaultValue(true);

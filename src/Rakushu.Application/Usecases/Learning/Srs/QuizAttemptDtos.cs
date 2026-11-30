@@ -1,3 +1,5 @@
+using Rakushu.Domain.Entities.Srs.QuestionType;
+
 namespace Rakushu.Application.Usecases.Learning.Srs;
 
 public sealed record SkippedItemDto(string Expression, string? Reading);
@@ -16,6 +18,16 @@ public static class QuizAnswerHelper
 			return false;
 
 		return string.Equals(answer.Trim(), Skip, StringComparison.OrdinalIgnoreCase);
+	}
+
+	public static bool IsTypingQuestion(Domain.Entities.Srs.QuestionType.QuestionType? questionType)
+	{
+		if (questionType is not null)
+		{
+			return questionType.IsTyping;
+		}
+
+		return false;
 	}
 }
 
@@ -39,7 +51,9 @@ public sealed record QuizQuestionDto(
 	string? MediaType = null,
 	string? MediaUrl = null,
 	QuestionMediaMetadataDto? MediaMetadata = null,
-	Guid? BankQuestionId = null);
+	Guid? BankQuestionId = null,
+	QuestionAnswerMode? AnswerMode = null,
+	string? QuestionTypeName = null);
 
 public sealed record QuizAttemptDetailDto(
 	Guid Id,
@@ -72,7 +86,9 @@ public sealed record QuizAnswerResultDto(
 	string? MediaType = null,
 	string? MediaUrl = null,
 	QuestionMediaMetadataDto? MediaMetadata = null,
-	Guid? BankQuestionId = null);
+	Guid? BankQuestionId = null,
+	QuestionAnswerMode? AnswerMode = null,
+	string? QuestionTypeName = null);
 
 public sealed record QuizAttemptResultDto(
 	Guid Id,

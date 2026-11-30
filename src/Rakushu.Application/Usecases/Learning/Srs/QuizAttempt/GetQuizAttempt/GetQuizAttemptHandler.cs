@@ -75,9 +75,7 @@ internal sealed class GetQuizAttemptHandler : IRequestHandler<GetQuizAttemptQuer
 			answeredItemsMap.TryGetValue(question.Id, out var item);
 
 			var typeCode = question.QuestionType?.Code;
-			var isTyping = string.Equals(typeCode, "TYPE_READING", StringComparison.OrdinalIgnoreCase) ||
-			               string.Equals(typeCode, "TYPE_MEANING", StringComparison.OrdinalIgnoreCase) ||
-			               string.Equals(typeCode, "AUDIO_DICTATION", StringComparison.OrdinalIgnoreCase);
+			var isTyping = QuizAnswerHelper.IsTypingQuestion(question.QuestionType);
 
 			IReadOnlyList<QuizOptionDto> choices = isTyping ? [] : QuizOptionParser.Parse(question.Answers);
 
@@ -138,7 +136,9 @@ internal sealed class GetQuizAttemptHandler : IRequestHandler<GetQuizAttemptQuer
 				MediaType: question.MediaType,
 				MediaUrl: resolvedMediaUrl,
 				MediaMetadata: mediaMetadataDto,
-				BankQuestionId: question.BankQuestionId?.Value));
+				BankQuestionId: question.BankQuestionId?.Value,
+				AnswerMode: question.QuestionType?.AnswerMode,
+				QuestionTypeName: question.QuestionType?.Name));
 		}
 
 		return Result.Success(new QuizAttemptDetailDto(
