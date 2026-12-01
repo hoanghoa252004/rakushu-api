@@ -36,10 +36,14 @@ internal sealed partial class LearnerAnalyticsQueryService
 		int uploadedVideosCount = uploadedVideos.Count;
 		int uploadedTotalDurationSeconds = (int)Math.Round(uploadedVideos.Sum(v => v.Duration.TotalSeconds));
 		int aiReadyCount = uploadedVideos.Count(v => v.Status == VideoStatus.Ready);
+		int rejectedCount = uploadedVideos.Count(v => v.Status == VideoStatus.Rejected);
 		int aiProcessingCount = uploadedVideos.Count(v =>
+			v.Status == VideoStatus.Importing ||
+			v.Status == VideoStatus.Moderating ||
 			v.Status == VideoStatus.Pending ||
 			v.Status == VideoStatus.Processing ||
-			v.Status == VideoStatus.Reviewing);
+			v.Status == VideoStatus.Reviewing ||
+			v.Status == VideoStatus.Draft);
 
 		// 3. Learner's active saved items (for weekly growth + video provenance + sample words).
 		var sevenDaysAgo = utcNow.AddDays(-7);
@@ -219,6 +223,7 @@ internal sealed partial class LearnerAnalyticsQueryService
 			uploadedTotalDurationSeconds,
 			aiReadyCount,
 			aiProcessingCount,
+			rejectedCount,
 			totalSavedWords,
 			topicDistribution.Count,
 			topCategory?.Name ?? string.Empty,
