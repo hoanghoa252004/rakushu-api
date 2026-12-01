@@ -23,6 +23,8 @@ public interface IQuizAttemptRepository : IBaseRepository<QuizAttempt, QuizAttem
 		UserId userId,
 		IReadOnlyCollection<SavedItemId> savedItemIds,
 		QuizAttemptId excludeAttemptId,
+		DateTimeOffset? beforeCompletedAt = null,
+		QuizAttemptMode? mode = null,
 		CancellationToken cancellationToken = default);
 
 	Task<IReadOnlyDictionary<Guid, IReadOnlyList<QuizItemFeedbackHistory>>> GetFeedbackHistoryBySavedItemAsync(
@@ -30,6 +32,8 @@ public interface IQuizAttemptRepository : IBaseRepository<QuizAttempt, QuizAttem
 		IReadOnlyCollection<SavedItemId> savedItemIds,
 		QuizAttemptId excludeAttemptId,
 		int maxEntriesPerItem = 3,
+		DateTimeOffset? beforeCompletedAt = null,
+		QuizAttemptMode? mode = null,
 		CancellationToken cancellationToken = default);
 
 	Task<IReadOnlyList<QuizAttemptId>> GetPendingEvaluationAttemptIdsAsync(
@@ -55,7 +59,8 @@ public sealed record QuizAnswerSummary(
 public sealed record QuizItemAnswerHistory(
 	int TotalAttempts,
 	int CorrectAttempts,
-	int IncorrectAttempts);
+	int IncorrectAttempts,
+	int ConsecutiveCorrectAttempts = 0);
 
 public sealed record QuizItemFeedbackHistory(
 	Guid AttemptItemId,

@@ -33,7 +33,8 @@ public sealed record AiChatRequest(
 	string TranscriptContext,
 	string LearningUnitsContext,
 	IReadOnlyList<AiRelatedMessage>? RelatedMessages = null,
-	string? SystemPromptOverride = null);
+	string? SystemPromptOverride = null,
+	float? TemperatureOverride = null);
 
 // Type: transcript_segment | learning_unit.
 public sealed record AiReference(string Type, string Id, string Reason);

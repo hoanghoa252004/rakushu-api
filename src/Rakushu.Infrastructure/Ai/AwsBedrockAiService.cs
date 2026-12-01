@@ -1,6 +1,5 @@
 using Amazon.BedrockRuntime;
 using Amazon.BedrockRuntime.Model;
-using Microsoft.Extensions.Options;
 using Rakushu.Application.Abstractions.Infrastructure.Ai;
 using Rakushu.Infrastructure.Extensions.Options;
 using System.Runtime.CompilerServices;
@@ -50,7 +49,13 @@ internal sealed class AwsBedrockAiService : IAiService
 			ModelId = _settings.BedrockChatModelId,
 			Messages = BuildMessages(request),
 			System = BuildSystem(request),
-			InferenceConfig = new InferenceConfiguration { MaxTokens = 2048, Temperature = 0.3f }
+			InferenceConfig = new InferenceConfiguration
+			{
+				MaxTokens = 2048,
+				Temperature = request.TemperatureOverride.HasValue
+					? Math.Clamp(request.TemperatureOverride.Value, 0f, 1f)
+					: 0.3f
+			}
 		};
 
 		if (!string.IsNullOrWhiteSpace(_settings.BedrockGuardrailId))
@@ -79,7 +84,13 @@ internal sealed class AwsBedrockAiService : IAiService
 			ModelId = _settings.BedrockChatModelId,
 			Messages = BuildMessages(request),
 			System = BuildSystem(request),
-			InferenceConfig = new InferenceConfiguration { MaxTokens = 2048, Temperature = 0.3f }
+			InferenceConfig = new InferenceConfiguration
+			{
+				MaxTokens = 2048,
+				Temperature = request.TemperatureOverride.HasValue
+					? Math.Clamp(request.TemperatureOverride.Value, 0f, 1f)
+					: 0.3f
+			}
 		};
 
 		if (!string.IsNullOrWhiteSpace(_settings.BedrockGuardrailId))

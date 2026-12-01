@@ -57,13 +57,17 @@ internal sealed class QuizAttemptFeedbackService : IQuizAttemptFeedbackService
 		var savedItemIds = attempt.Quiz.Questions.Select(q => q.SavedItemId).Distinct().ToList();
 
 		IReadOnlyDictionary<Guid, QuizItemAnswerHistory> answerHistory = new Dictionary<Guid, QuizItemAnswerHistory>();
+		var answerHistoryLoaded = false;
 		try
 		{
 			answerHistory = await _attemptRepository.GetAnswerHistoryBySavedItemAsync(
 				userId,
 				savedItemIds,
 				attemptId,
-				cancellationToken);
+				beforeCompletedAt: attempt.CompletedAt,
+				mode: attempt.Mode,
+				cancellationToken: cancellationToken);
+			answerHistoryLoaded = true;
 		}
 		catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
 		{
@@ -74,6 +78,7 @@ internal sealed class QuizAttemptFeedbackService : IQuizAttemptFeedbackService
 			_logger.LogWarning(exception, "Could not load answer history for quiz attempt {AttemptId}", attemptId.Value);
 		}
 
+		const int feedbackHistoryLimit = 3;
 		IReadOnlyDictionary<Guid, IReadOnlyList<QuizItemFeedbackHistory>> feedbackHistory =
 			new Dictionary<Guid, IReadOnlyList<QuizItemFeedbackHistory>>();
 		try
@@ -82,8 +87,10 @@ internal sealed class QuizAttemptFeedbackService : IQuizAttemptFeedbackService
 				userId,
 				savedItemIds,
 				attemptId,
-				maxEntriesPerItem: 3,
-				cancellationToken);
+				maxEntriesPerItem: feedbackHistoryLimit,
+				beforeCompletedAt: attempt.CompletedAt,
+				mode: attempt.Mode,
+				cancellationToken: cancellationToken);
 		}
 		catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
 		{
@@ -107,6 +114,15 @@ internal sealed class QuizAttemptFeedbackService : IQuizAttemptFeedbackService
 				? fh.Select(ToFeedbackHistoryEntry).ToArray()
 				: Array.Empty<QuizFeedbackHistoryEntry>();
 
+			var totalAttempts = Math.Max(history.TotalAttempts, previousFeedback.Length);
+			var incorrectAttempts = Math.Max(history.IncorrectAttempts, previousFeedback.Count(e => !e.IsCorrect));
+			int? consecutiveCorrectAttempts = answerHistoryLoaded
+				? history.ConsecutiveCorrectAttempts
+				: previousFeedback.Length == 0 ||
+					(previousFeedback.Length == feedbackHistoryLimit && previousFeedback.All(e => e.IsCorrect))
+					? null
+					: previousFeedback.TakeWhile(e => e.IsCorrect).Count();
+
 			var choices = question is not null ? QuizOptionParser.Parse(question.Answers) : [];
 
 			var selectedChoiceText = choices.FirstOrDefault(c =>
@@ -121,14 +137,15 @@ internal sealed class QuizAttemptFeedbackService : IQuizAttemptFeedbackService
 				item.QuestionId.Value,
 				savedItemId,
 				item.IsCorrect ?? false,
-				history.TotalAttempts,
-				history.IncorrectAttempts,
+				totalAttempts,
+				incorrectAttempts,
 				previousFeedback,
 				question?.QuestionText ?? string.Empty,
 				null,
 				selectedChoiceText,
 				correctChoiceText,
-				question?.BankQuestion?.Explanation);
+				question?.BankQuestion?.Explanation,
+				consecutiveCorrectAttempts);
 		}).ToList();
 
 		IReadOnlyDictionary<Guid, string> adaptiveFeedback = new Dictionary<Guid, string>();
@@ -343,7 +360,10 @@ internal sealed class QuizAttemptFeedbackService : IQuizAttemptFeedbackService
 			"IncorrectAfterPriorCorrect" => !string.IsNullOrWhiteSpace(prompt.CorrectAnswer)
 				? $"Tiếc quá! Lần trước bạn đã nhớ đúng từ này rồi, hãy ôn lại để không bị quên nhé! Đáp án đúng là \"{prompt.CorrectAnswer}\"."
 				: "Tiếc quá! Lần trước bạn đã nhớ đúng từ này rồi, hãy ôn tập lại để không bị quên nhé!",
-			"RepeatedIncorrect" or "IncorrectAgain" => !string.IsNullOrWhiteSpace(prompt.CorrectAnswer)
+			"IncorrectAgain" => !string.IsNullOrWhiteSpace(prompt.CorrectAnswer)
+				? $"Bạn vừa nhầm lại từ này lần thứ 2, không sao cả! Hãy xem kỹ đáp án đúng \"{prompt.CorrectAnswer}\" và ghi nhớ điểm khác biệt nhé."
+				: "Bạn vừa nhầm lại từ này lần thứ 2, không sao cả! Hãy xem kỹ giải thích để nhớ chắc hơn cho lần ôn sau nhé.",
+			"RepeatedIncorrect" => !string.IsNullOrWhiteSpace(prompt.CorrectAnswer)
 				? $"Từ này có vẻ khó nhớ, bạn hãy ghi chú lại và xem kỹ giải thích để nhớ lâu hơn nhé! Đáp án đúng là \"{prompt.CorrectAnswer}\"."
 				: "Từ này có vẻ khó nhớ, bạn hãy ghi chú lại và xem kỹ giải thích để nhớ lâu hơn nhé!",
 			"FirstIncorrect" => !string.IsNullOrWhiteSpace(prompt.CorrectAnswer)
