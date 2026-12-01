@@ -45,6 +45,13 @@ internal sealed class QuizAttemptFeedbackService : IQuizAttemptFeedbackService
 		if (attempt is null || attempt.IsEvaluated)
 			return;
 
+		var answeredItems = attempt.Items.Where(i => i.AnsweredAt != null).ToList();
+		if (answeredItems.Count == 0)
+		{
+			await MarkAttemptEvaluatedWithoutItemsAsync(attemptId, cancellationToken);
+			return;
+		}
+
 		var userId = attempt.UserId;
 		var questionMap = attempt.Quiz.Questions.ToDictionary(q => q.Id);
 		var savedItemIds = attempt.Quiz.Questions.Select(q => q.SavedItemId).Distinct().ToList();
@@ -86,10 +93,6 @@ internal sealed class QuizAttemptFeedbackService : IQuizAttemptFeedbackService
 		{
 			_logger.LogWarning(exception, "Could not load feedback history for quiz attempt {AttemptId}", attemptId.Value);
 		}
-
-		var answeredItems = attempt.Items.Where(i => i.AnsweredAt != null).ToList();
-		if (answeredItems.Count == 0)
-			return;
 
 		var prompts = answeredItems.Select(item =>
 		{
@@ -161,10 +164,14 @@ internal sealed class QuizAttemptFeedbackService : IQuizAttemptFeedbackService
 			{
 				var freshAttempt = await _attemptRepository.GetByIdWithItemsAndQuizAsync(attemptId, cancellationToken);
 				if (freshAttempt is null)
+				{
 					return Result.Failure(QuizAttemptErrors.NotFound);
+				}
 
 				if (freshAttempt.IsEvaluated)
+				{
 					return Result.Success();
+				}
 
 				foreach (var item in freshAttempt.Items)
 				{
@@ -187,6 +194,40 @@ internal sealed class QuizAttemptFeedbackService : IQuizAttemptFeedbackService
 		catch (Exception exception)
 		{
 			_logger.LogWarning(exception, "Could not persist feedback for attempt {AttemptId}", attemptId.Value);
+		}
+	}
+
+	private async Task MarkAttemptEvaluatedWithoutItemsAsync(
+		QuizAttemptId attemptId,
+		CancellationToken cancellationToken)
+	{
+		try
+		{
+			await _unitOfWork.ExecuteAsync(async () =>
+			{
+				var freshAttempt = await _attemptRepository.GetByIdWithItemsAndQuizAsync(attemptId, cancellationToken);
+				if (freshAttempt is null)
+				{
+					return Result.Failure(QuizAttemptErrors.NotFound);
+				}
+
+				if (freshAttempt.IsEvaluated || freshAttempt.HasAnyAnsweredItems)
+				{
+					return Result.Success();
+				}
+
+				freshAttempt.MarkEvaluated(_systemClock.UtcNow);
+				_attemptRepository.Update(freshAttempt);
+				return Result.Success();
+			}, cancellationToken);
+		}
+		catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+		{
+			throw;
+		}
+		catch (Exception exception)
+		{
+			_logger.LogWarning(exception, "Could not mark empty attempt {AttemptId} as evaluated", attemptId.Value);
 		}
 	}
 
@@ -302,7 +343,7 @@ internal sealed class QuizAttemptFeedbackService : IQuizAttemptFeedbackService
 			"IncorrectAfterPriorCorrect" => !string.IsNullOrWhiteSpace(prompt.CorrectAnswer)
 				? $"Tiếc quá! Lần trước bạn đã nhớ đúng từ này rồi, hãy ôn lại để không bị quên nhé! Đáp án đúng là \"{prompt.CorrectAnswer}\"."
 				: "Tiếc quá! Lần trước bạn đã nhớ đúng từ này rồi, hãy ôn tập lại để không bị quên nhé!",
-			"RepeatedIncorrect" => !string.IsNullOrWhiteSpace(prompt.CorrectAnswer)
+			"RepeatedIncorrect" or "IncorrectAgain" => !string.IsNullOrWhiteSpace(prompt.CorrectAnswer)
 				? $"Từ này có vẻ khó nhớ, bạn hãy ghi chú lại và xem kỹ giải thích để nhớ lâu hơn nhé! Đáp án đúng là \"{prompt.CorrectAnswer}\"."
 				: "Từ này có vẻ khó nhớ, bạn hãy ghi chú lại và xem kỹ giải thích để nhớ lâu hơn nhé!",
 			"FirstIncorrect" => !string.IsNullOrWhiteSpace(prompt.CorrectAnswer)

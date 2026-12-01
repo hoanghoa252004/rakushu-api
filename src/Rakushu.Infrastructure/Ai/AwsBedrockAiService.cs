@@ -159,9 +159,18 @@ internal sealed class AwsBedrockAiService : IAiService
 
 	private List<SystemContentBlock> BuildSystem(AiChatRequest request)
 	{
-		var prompt = string.IsNullOrWhiteSpace(_settings.AssistantSystemPrompt)
-			? DefaultSystemPrompt
-			: _settings.AssistantSystemPrompt;
+		string prompt;
+		if (!string.IsNullOrWhiteSpace(request.SystemPromptOverride))
+		{
+			prompt = request.SystemPromptOverride.Trim();
+		}
+		else
+		{
+			var assistantPrompt = _settings.AssistantSystemPrompt;
+			prompt = string.IsNullOrWhiteSpace(assistantPrompt)
+				? DefaultSystemPrompt
+				: assistantPrompt;
+		}
 
 		var sb = new StringBuilder(prompt);
 		//sb.Append(InteractiveFormatPrompt);
