@@ -10,7 +10,7 @@ internal sealed class LearnerVideoProgressConfiguration : IEntityTypeConfigurati
 {
 	public void Configure(EntityTypeBuilder<LearnerVideoProgress> builder)
 	{
-		builder.ToTable("learner_video_progresses", "learning");
+		builder.ToTable("learner_video_progresses", "tracking");
 
 		builder.HasKey(x => x.Id);
 

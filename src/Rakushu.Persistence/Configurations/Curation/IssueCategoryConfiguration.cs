@@ -8,7 +8,7 @@ internal sealed class IssueCategoryConfiguration : IEntityTypeConfiguration<Issu
 {
 	public void Configure(EntityTypeBuilder<IssueCategory> builder)
 	{
-		builder.ToTable("issue_categories", "curation");
+		builder.ToTable("issue_categories", "report");
 
 		builder.HasKey(ic => ic.Id);
 		builder.Property(ic => ic.Id)

@@ -13,7 +13,7 @@ internal sealed class LearnerEncounteredLearningUnitConfiguration : IEntityTypeC
 {
 	public void Configure(EntityTypeBuilder<LearnerEncounteredLearningUnit> builder)
 	{
-		builder.ToTable("learner_encountered_learning_units", "learning");
+		builder.ToTable("learner_encountered_learning_units", "tracking");
 
 		builder.HasKey(x => x.Id);
 

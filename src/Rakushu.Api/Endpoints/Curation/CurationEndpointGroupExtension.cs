@@ -7,15 +7,15 @@ internal static class CurationEndpointGroupExtension
 {
 	internal static RouteGroupBuilder MapLearnerCurationEndpoints(this IEndpointRouteBuilder app)
 	{
-		return app.MapGroup("/api/curation/issues")
-			.WithTags("Curation - Learner")
-			.WithGroupName("curation");
+		return app.MapGroup("/api/reports/issues")
+			.WithTags("Report - Learner")
+			.WithGroupName("report");
 	}
 
 	internal static RouteGroupBuilder MapCuratorCurationEndpoints(this IEndpointRouteBuilder app)
 	{
-		return app.MapGroup("/api/curation/reports")
-			.WithTags("Curation - Curator")
-			.WithGroupName("curation");
+		return app.MapGroup("/api/reports")
+			.WithTags("Report - Curator")
+			.WithGroupName("report");
 	}
 }
