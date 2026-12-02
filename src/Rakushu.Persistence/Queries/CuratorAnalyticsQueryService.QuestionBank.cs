@@ -92,11 +92,12 @@ internal sealed partial class CuratorAnalyticsQueryService
 			}
 		}
 
-		// 3. Period activity counts (valid non-soft-deleted questions).
+		// 3. Period activity counts (exclude soft-deleted Published && !IsActive; AI Drafts are IsActive = false by design).
 		int periodCreatedCount = await _context.BankQuestions
 			.AsNoTracking()
 			.CountAsync(
-				q => (q.Status == QuestionStatus.Draft || q.IsActive) && q.CreatedAt >= windowStartUtc,
+				q => (q.Status == QuestionStatus.Draft || (q.Status == QuestionStatus.Published && q.IsActive))
+					&& q.CreatedAt >= windowStartUtc,
 				cancellationToken);
 
 		int periodReviewedCount = await _context.BankQuestions
@@ -162,6 +163,9 @@ internal sealed partial class CuratorAnalyticsQueryService
 		double publishedRatePercent = totalQuestions > 0
 			? Math.Round((double)publishedCount / totalQuestions * 100.0, 1)
 			: 0.0;
+		double draftRatePercent = totalQuestions > 0
+			? Math.Round((double)draftCount / totalQuestions * 100.0, 1)
+			: 0.0;
 
 		return new CuratorQuestionBankAnalyticsDto(
 			totalQuestions,
@@ -177,6 +181,7 @@ internal sealed partial class CuratorAnalyticsQueryService
 			periodReviewedCount,
 			typeDistribution,
 			recentDraftQuestions,
-			publishedRatePercent);
+			publishedRatePercent,
+			draftRatePercent);
 	}
 }

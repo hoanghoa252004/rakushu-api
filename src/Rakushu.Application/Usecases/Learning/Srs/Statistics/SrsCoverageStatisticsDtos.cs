@@ -26,4 +26,6 @@ public sealed record SrsCoverageStatisticsDto(
 	double OverallMasteryRate,
 	IReadOnlyList<CoverageMatrixCellDto> Matrix,
 	IReadOnlyList<SrsCoverageLevelDto> ByLevel,
-	IReadOnlyList<SrsCoverageTypeDto> ByType);
+	IReadOnlyList<SrsCoverageTypeDto> ByType,
+	int UnclassifiedSaved = 0,
+	int UnclassifiedMastered = 0);

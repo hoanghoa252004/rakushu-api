@@ -114,11 +114,12 @@ internal sealed partial class CuratorAnalyticsQueryService
 			new(nameof(TargetType.ShadowingAttempt), rawTargetTypeCounts.FirstOrDefault(x => x.TargetType == TargetType.ShadowingAttempt)?.Count ?? 0)
 		};
 
-		// 4. Priority actionable queue (Pending first, oldest SLA first, max 6).
+		// 4. Priority actionable queue (Pending first, highest duplicate report count first, oldest SLA first, max 6).
 		var priorityRaw = await _context.Reports
 			.AsNoTracking()
 			.Where(r => r.Status == ReportStatus.Pending || r.Status == ReportStatus.InReview)
 			.OrderBy(r => r.Status == ReportStatus.Pending ? 0 : 1)
+			.ThenByDescending(r => r.Details.Count())
 			.ThenBy(r => r.CreatedAt)
 			.Take(PriorityQueueLimit)
 			.Select(r => new

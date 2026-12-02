@@ -243,12 +243,13 @@ internal sealed partial class LearnerAnalyticsQueryService
 		var itemQuery = _context.QuizAttemptItems
 			.AsNoTracking()
 			.Where(qai => qai.QuizAttempt.UserId == userId
-				&& qai.QuizAttempt.Status != QuizAttemptStatus.Canceled
+				&& (qai.QuizAttempt.Status == QuizAttemptStatus.Completed
+					|| qai.QuizAttempt.Status == QuizAttemptStatus.Expired)
 				&& qai.IsCorrect != null);
 
 		if (cutoffUtc.HasValue)
 		{
-			itemQuery = itemQuery.Where(qai => (qai.AnsweredAt ?? qai.QuizAttempt.CreatedAt) >= cutoffUtc.Value);
+			itemQuery = itemQuery.Where(qai => (qai.QuizAttempt.CompletedAt ?? qai.QuizAttempt.UpdatedAt) >= cutoffUtc.Value);
 		}
 
 		var rawItems = await itemQuery

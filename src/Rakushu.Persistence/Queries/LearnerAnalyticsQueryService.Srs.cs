@@ -38,7 +38,9 @@ internal sealed partial class LearnerAnalyticsQueryService
 			.Where(si => si.UserId == userId && si.IsActive)
 			.Select(si => new
 			{
-				LevelCode = si.KnowledgeMeaning.KnowledgeUnit.ProficiencyLevel.Code,
+				LevelCode = si.KnowledgeMeaning.KnowledgeUnit.ProficiencyLevel != null
+					? si.KnowledgeMeaning.KnowledgeUnit.ProficiencyLevel.Code
+					: null,
 				si.KnowledgeMeaning.KnowledgeUnit.KnowledgeType,
 				LatestIntervalDays = si.Schedule != null
 					? si.Schedule.Details
@@ -53,6 +55,14 @@ internal sealed partial class LearnerAnalyticsQueryService
 			.GroupBy(r => (
 				Level: (r.LevelCode ?? string.Empty).Trim().ToUpperInvariant(),
 				r.KnowledgeType))
+			.ToDictionary(
+				g => g.Key,
+				g => (
+					Saved: g.Count(),
+					Mastered: g.Count(x => x.LatestIntervalDays >= MasteredIntervalDays)));
+
+		var groupedByType = rows
+			.GroupBy(r => r.KnowledgeType)
 			.ToDictionary(
 				g => g.Key,
 				g => (
@@ -89,16 +99,17 @@ internal sealed partial class LearnerAnalyticsQueryService
 
 		var byType = CanonicalKnowledgeTypes.Select(kt =>
 		{
-			var typeKey = kt.Type.ToString();
-			var cells = matrix.Where(c => c.KnowledgeType == typeKey).ToList();
-			int saved = cells.Sum(c => c.TotalSaved);
-			int mastered = cells.Sum(c => c.MasteredCount);
-			double rate = saved > 0 ? Math.Round((double)mastered / saved * 100.0) : 0.0;
-			return new SrsCoverageTypeDto(typeKey, kt.Label, saved, mastered, rate);
+			groupedByType.TryGetValue(kt.Type, out var counts);
+			double rate = counts.Saved > 0 ? Math.Round((double)counts.Mastered / counts.Saved * 100.0) : 0.0;
+			return new SrsCoverageTypeDto(kt.Type.ToString(), kt.Label, counts.Saved, counts.Mastered, rate);
 		}).ToList();
 
-		int totalSaved = byLevel.Sum(l => l.TotalSaved);
-		int totalMastered = byLevel.Sum(l => l.MasteredCount);
+		int totalSaved = rows.Count;
+		int totalMastered = rows.Count(r => r.LatestIntervalDays >= MasteredIntervalDays);
+		int canonicalSaved = byLevel.Sum(l => l.TotalSaved);
+		int canonicalMastered = byLevel.Sum(l => l.MasteredCount);
+		int unclassifiedSaved = Math.Max(0, totalSaved - canonicalSaved);
+		int unclassifiedMastered = Math.Max(0, totalMastered - canonicalMastered);
 		double overallRate = totalSaved > 0 ? Math.Round((double)totalMastered / totalSaved * 100.0) : 0.0;
 
 		return new SrsCoverageStatisticsDto(
@@ -107,7 +118,9 @@ internal sealed partial class LearnerAnalyticsQueryService
 			overallRate,
 			matrix,
 			byLevel,
-			byType);
+			byType,
+			unclassifiedSaved,
+			unclassifiedMastered);
 	}
 
 	public async Task<SrsHeatmapResponseDto> GetSrsHeatmapAsync(
@@ -323,6 +336,11 @@ internal sealed partial class LearnerAnalyticsQueryService
 				m.MasteredCount))
 			.ToList();
 
-		return new LearnerKnowledgeCoverageDto(byLevel, byType, matrix);
+		return new LearnerKnowledgeCoverageDto(
+			byLevel,
+			byType,
+			matrix,
+			stats.UnclassifiedSaved,
+			stats.UnclassifiedMastered);
 	}
 }
