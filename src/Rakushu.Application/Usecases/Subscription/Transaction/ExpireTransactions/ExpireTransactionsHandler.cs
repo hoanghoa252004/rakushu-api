@@ -38,9 +38,9 @@ internal sealed class ExpireTransactionsHandler : IRequestHandler<ExpireTransact
 		{
 			var now = _systemClock.UtcNow;
 
-			var transactions = await _transactionRepository.GetAllAsync(cancellationToken);
-
-			var expiredTransactions = transactions.Where(t => t.Status == TransactionStatus.Pending && t.ExpiredAt <= now).ToList();
+			var expiredTransactions = (await _transactionRepository.FindAsync(
+				t => t.Status == TransactionStatus.Pending && t.ExpiredAt <= now,
+				cancellationToken)).ToList();
 
 			foreach (var transaction in expiredTransactions)
 			{

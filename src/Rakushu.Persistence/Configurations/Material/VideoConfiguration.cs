@@ -82,6 +82,10 @@ internal sealed class VideoConfiguration : IEntityTypeConfiguration<Video>
 			.HasConversion<string>()
 			.IsRequired();
 
+		// RejectReason
+		builder.Property(v => v.RejectReason)
+			.HasMaxLength(1000);
+
 		// LearnerId
 		builder.Property(v => v.LearnerId)
 			.HasConversion(

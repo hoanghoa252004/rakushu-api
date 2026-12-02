@@ -2,7 +2,7 @@ using Rakushu.Application.Abstractions.Infrastructure.Billing;
 
 namespace Rakushu.Infrastructure.Billing;
 
-internal sealed class CloudBillingService : ICloudBillingService
+internal sealed class CloudBillingService : ICloudBillingClient
 {
 	private readonly AwsCostExplorerBillingClient _aws;
 	private readonly AzureCostManagementBillingClient _azure;

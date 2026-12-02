@@ -9,6 +9,11 @@ public abstract class ValueObject : IEquatable<ValueObject>
 		if (ReferenceEquals(this, other)) return true;
 		if (GetType() != other.GetType()) return false;
 
+		return EqualsCore(other);
+	}
+
+	protected virtual bool EqualsCore(ValueObject other)
+	{
 		return GetEqualityComponents().SequenceEqual(other.GetEqualityComponents());
 	}
 
@@ -18,6 +23,11 @@ public abstract class ValueObject : IEquatable<ValueObject>
 	}
 
 	public override int GetHashCode()
+	{
+		return GetHashCodeCore();
+	}
+
+	protected virtual int GetHashCodeCore()
 	{
 		return GetEqualityComponents()
 			.Where(x => x != null)

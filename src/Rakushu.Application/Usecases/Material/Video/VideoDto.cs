@@ -18,6 +18,7 @@ public sealed record VideoDto(
 	VideoSource SourceType,
 	string? SourceUrl,
 	VideoStatus Status,
+	string? RejectReason,
 	UserBasicDto? Learner)
 {
 	public static VideoDto FromEntity(Entity e) =>
@@ -44,6 +45,7 @@ public sealed record VideoDto(
 			e.SourceType,
 			e.SourceUrl,
 			e.Status,
+			e.RejectReason,
 			e.Learner != null ? new UserBasicDto(
 				e.Learner.Id.Value,
 				e.Learner.FullName,
@@ -64,6 +66,7 @@ public sealed record VideoDetailDto(
 	VideoSource SourceType,
 	string? SourceUrl,
 	VideoStatus Status,
+	string? RejectReason,
 	UserBasicDto? Learner,
 	IReadOnlyCollection<MediaAssetDto> MediaAssets)
 {
@@ -91,6 +94,7 @@ public sealed record VideoDetailDto(
 			e.SourceType,
 			e.SourceUrl,
 			e.Status,
+			e.RejectReason,
 			e.Learner != null ? new UserBasicDto(
 				e.Learner.Id.Value,
 				e.Learner.FullName,

@@ -8,7 +8,7 @@ public sealed class VideoImportWorker(
 	ILogger<VideoImportWorker> logger) : BackgroundService
 {
 	private const int BatchSize = 1;
-	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
+	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
 
 	protected override async Task ExecuteAsync(CancellationToken stoppingToken)
 	{

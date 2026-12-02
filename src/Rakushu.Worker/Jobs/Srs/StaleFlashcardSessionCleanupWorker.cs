@@ -11,7 +11,7 @@ public sealed class StaleFlashcardSessionCleanupWorker(
 	ILogger<StaleFlashcardSessionCleanupWorker> logger) : BackgroundService
 {
 	private const int BatchSize = 50;
-	private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
+	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
 
 	protected override async Task ExecuteAsync(CancellationToken stoppingToken)
 	{

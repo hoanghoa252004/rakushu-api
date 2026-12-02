@@ -51,6 +51,9 @@ internal static class ServiceCollectionExtensions
 		services.AddHostedService<StaleQuizAttemptCleanupWorker>();
 		services.AddHostedService<StaleFlashcardSessionCleanupWorker>();
 
+		// ANALYTICS
+		services.AddHostedService<Rakushu.Worker.Jobs.Analytics.CloudBillingSyncWorker>();
+
 		return services;
 	}
 }

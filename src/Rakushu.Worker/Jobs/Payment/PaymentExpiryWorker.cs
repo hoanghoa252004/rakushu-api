@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using Rakushu.Application.Usecases.Subscription.Payment.ExpirePayments;
 using System;
 using System.Collections.Generic;
@@ -11,7 +11,7 @@ namespace Rakushu.Worker.Jobs.Payment;
 public sealed class PaymentExpirationWorker(IServiceScopeFactory scopeFactory, ILogger<PaymentExpirationWorker> logger)
 	: BackgroundService
 {
-	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
+	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
 
 	protected override async Task ExecuteAsync(
 		CancellationToken stoppingToken)

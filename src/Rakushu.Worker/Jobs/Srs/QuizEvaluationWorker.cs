@@ -11,7 +11,7 @@ public sealed class QuizEvaluationWorker(
 	ILogger<QuizEvaluationWorker> logger) : BackgroundService
 {
 	private const int BatchSize = 10;
-	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(3);
+	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
 
 	protected override async Task ExecuteAsync(CancellationToken stoppingToken)
 	{

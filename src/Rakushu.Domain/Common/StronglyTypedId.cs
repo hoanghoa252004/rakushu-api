@@ -18,6 +18,16 @@ public abstract class StronglyTypedId<TValue> : ValueObject
 		yield return Value;
 	}
 
+	protected override bool EqualsCore(ValueObject other)
+	{
+		return EqualityComparer<TValue>.Default.Equals(Value, ((StronglyTypedId<TValue>)other).Value);
+	}
+
+	protected override int GetHashCodeCore()
+	{
+		return HashCode.Combine(default(int), Value.GetHashCode());
+	}
+
 	public override string ToString() => Value.ToString() ?? string.Empty;
 }
 

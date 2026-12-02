@@ -19,6 +19,7 @@ public sealed partial class Video : AggregateRoot<VideoId>
 	public VideoSource SourceType { get; private set; }
 	public string? SourceUrl { get; private set; }
 	public VideoStatus Status { get; private set; }
+	public string? RejectReason { get; private set; }
 	public UserId? LearnerId { get; private set; }
 	public DateTimeOffset CreatedAt { get; private set; }
 	public DateTimeOffset UpdatedAt { get; private set; }
@@ -180,7 +181,19 @@ public sealed partial class Video : AggregateRoot<VideoId>
 			return Result.Failure(VideoErrors.InvalidStatusTransition);
 
 		Status = newStatus;
+		if (newStatus != VideoStatus.Rejected)
+			RejectReason = null;
 		UpdatedAt = DateTimeOffset.UtcNow;
+		return Result.Success();
+	}
+
+	public Result Reject(string reason)
+	{
+		var result = ChangeStatus(VideoStatus.Rejected);
+		if (result.IsFailure)
+			return result;
+
+		RejectReason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
 		return Result.Success();
 	}
 
