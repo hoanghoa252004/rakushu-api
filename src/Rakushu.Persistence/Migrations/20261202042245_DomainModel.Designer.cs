@@ -13,8 +13,8 @@ using Rakushu.Persistence;
 namespace Rakushu.Persistence.Migrations
 {
     [DbContext(typeof(RakushuDbContext))]
-    [Migration("20261130063513_AddAnswerModeAndSrsStageToQuestionType")]
-    partial class AddAnswerModeAndSrsStageToQuestionType
+    [Migration("20261202042245_DomainModel")]
+    partial class DomainModel
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -25,6 +25,116 @@ namespace Rakushu.Persistence.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("Rakushu.Domain.Entities.Analytics.CloudBilling.CloudCostRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Cost")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("cost");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("currency");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("integer")
+                        .HasColumnName("month");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("ServiceName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("service_name");
+
+                    b.Property<DateTimeOffset>("SyncedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("synced_at");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer")
+                        .HasColumnName("year");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cloud_cost_records");
+
+                    b.HasIndex("Year", "Month")
+                        .HasDatabaseName("ix_cloud_cost_records_year_month");
+
+                    b.ToTable("cloud_cost_records", "analytics");
+                });
+
+            modelBuilder.Entity("Rakushu.Domain.Entities.Analytics.CloudBilling.CloudUsageRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Cost")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("cost");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("currency");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("integer")
+                        .HasColumnName("month");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(24, 6)
+                        .HasColumnType("numeric(24,6)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("Service")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("service");
+
+                    b.Property<DateTimeOffset>("SyncedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("synced_at");
+
+                    b.Property<string>("Unit")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("unit");
+
+                    b.Property<string>("UsageType")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("usage_type");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer")
+                        .HasColumnName("year");
+
+                    b.HasKey("Id")
+                        .HasName("pk_cloud_usage_records");
+
+                    b.HasIndex("Service", "Year", "Month")
+                        .HasDatabaseName("ix_cloud_usage_records_service_year_month");
+
+                    b.ToTable("cloud_usage_records", "analytics");
+                });
 
             modelBuilder.Entity("Rakushu.Domain.Entities.Assisstant.Attachment.Attachment", b =>
                 {
@@ -386,7 +496,7 @@ namespace Rakushu.Persistence.Migrations
                         .HasDatabaseName("ix_issue_categories_oov_span_unique")
                         .HasFilter("start_char_index IS NOT NULL AND end_char_index IS NOT NULL");
 
-                    b.ToTable("issue_categories", "curation");
+                    b.ToTable("issue_categories", "report");
                 });
 
             modelBuilder.Entity("Rakushu.Domain.Entities.Curation.Report.IssueDetail.IssueDetail", b =>
@@ -456,7 +566,7 @@ namespace Rakushu.Persistence.Migrations
                     b.HasIndex("TargetType", "TargetId", "Category")
                         .HasDatabaseName("ix_issue_details_target_type_target_id_category");
 
-                    b.ToTable("issue_details", "curation");
+                    b.ToTable("issue_details", "report");
                 });
 
             modelBuilder.Entity("Rakushu.Domain.Entities.Curation.Report.Report", b =>
@@ -531,7 +641,7 @@ namespace Rakushu.Persistence.Migrations
                     b.HasIndex("TargetType", "TargetId", "Category", "StartCharIndex", "EndCharIndex")
                         .HasDatabaseName("ix_reports_target_category_span");
 
-                    b.ToTable("reports", "curation");
+                    b.ToTable("reports", "report");
                 });
 
             modelBuilder.Entity("Rakushu.Domain.Entities.Identity.Role.Role", b =>
@@ -1354,7 +1464,7 @@ namespace Rakushu.Persistence.Migrations
                     b.HasIndex("UserId", "KnowledgeMeaningId", "EncounteredAt")
                         .HasDatabaseName("ix_learner_encounter_events_user_id_knowledge_meaning_id_encou");
 
-                    b.ToTable("learner_encounter_events", "learning");
+                    b.ToTable("learner_encounter_events", "tracking");
                 });
 
             modelBuilder.Entity("Rakushu.Domain.Entities.Learning.LearnerEncounteredLearningUnit.LearnerEncounteredLearningUnit", b =>
@@ -1438,7 +1548,7 @@ namespace Rakushu.Persistence.Migrations
                     b.HasIndex("UserId", "VideoId")
                         .HasDatabaseName("ix_learner_encountered_learning_units_user_id_video_id");
 
-                    b.ToTable("learner_encountered_learning_units", "learning");
+                    b.ToTable("learner_encountered_learning_units", "tracking");
                 });
 
             modelBuilder.Entity("Rakushu.Domain.Entities.Learning.LearnerVideoProgress.LearnerVideoProgress", b =>
@@ -1503,7 +1613,7 @@ namespace Rakushu.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_learner_video_progresses_user_id_video_id");
 
-                    b.ToTable("learner_video_progresses", "learning");
+                    b.ToTable("learner_video_progresses", "tracking");
                 });
 
             modelBuilder.Entity("Rakushu.Domain.Entities.Material.Bunsetsu.Bunsetsu", b =>
@@ -2009,6 +2119,11 @@ namespace Rakushu.Persistence.Migrations
                     b.Property<Guid?>("LearnerId")
                         .HasColumnType("uuid")
                         .HasColumnName("learner_id");
+
+                    b.Property<string>("RejectReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("reject_reason");
 
                     b.Property<Guid?>("SeriesId")
                         .HasColumnType("uuid")

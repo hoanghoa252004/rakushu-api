@@ -34,7 +34,7 @@ internal sealed class ConversationConfiguration : IEntityTypeConfiguration<Conve
 
 		builder.HasIndex(c => new { c.LearnerId, c.VideoId }).IsUnique();
 
-		builder.Property(c => c.Title).HasMaxLength(100).IsRequired();
+		builder.Property(c => c.Title).HasMaxLength(500).IsRequired();
 		builder.Property(c => c.CreatedAt).IsRequired();
 		builder.Property(c => c.UpdatedAt).IsRequired();
 	}

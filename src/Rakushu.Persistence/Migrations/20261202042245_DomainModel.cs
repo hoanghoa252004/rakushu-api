@@ -19,6 +19,9 @@ namespace Rakushu.Persistence.Migrations
                 name: "material");
 
             migrationBuilder.EnsureSchema(
+                name: "analytics");
+
+            migrationBuilder.EnsureSchema(
                 name: "knowledge");
 
             migrationBuilder.EnsureSchema(
@@ -31,10 +34,10 @@ namespace Rakushu.Persistence.Migrations
                 name: "srs");
 
             migrationBuilder.EnsureSchema(
-                name: "curation");
+                name: "report");
 
             migrationBuilder.EnsureSchema(
-                name: "learning");
+                name: "tracking");
 
             migrationBuilder.EnsureSchema(
                 name: "processing");
@@ -44,6 +47,46 @@ namespace Rakushu.Persistence.Migrations
 
             migrationBuilder.EnsureSchema(
                 name: "configuration");
+
+            migrationBuilder.CreateTable(
+                name: "cloud_cost_records",
+                schema: "analytics",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    provider = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    service_name = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: false),
+                    year = table.Column<int>(type: "integer", nullable: false),
+                    month = table.Column<int>(type: "integer", nullable: false),
+                    cost = table.Column<decimal>(type: "numeric(18,6)", precision: 18, scale: 6, nullable: false),
+                    currency = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false),
+                    synced_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_cloud_cost_records", x => x.id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "cloud_usage_records",
+                schema: "analytics",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    service = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    year = table.Column<int>(type: "integer", nullable: false),
+                    month = table.Column<int>(type: "integer", nullable: false),
+                    usage_type = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: false),
+                    quantity = table.Column<decimal>(type: "numeric(24,6)", precision: 24, scale: 6, nullable: false),
+                    unit = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
+                    cost = table.Column<decimal>(type: "numeric(18,6)", precision: 18, scale: 6, nullable: false),
+                    currency = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false),
+                    synced_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_cloud_usage_records", x => x.id);
+                });
 
             migrationBuilder.CreateTable(
                 name: "content_categories",
@@ -103,7 +146,7 @@ namespace Rakushu.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "issue_categories",
-                schema: "curation",
+                schema: "report",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -236,6 +279,8 @@ namespace Rakushu.Persistence.Migrations
                     name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                     description = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     expected_duration_seconds = table.Column<int>(type: "integer", nullable: false, defaultValue: 15),
+                    answer_mode = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false, defaultValue: "MultipleChoice"),
+                    srs_stage = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false, defaultValue: "Recognition"),
                     is_active = table.Column<bool>(type: "boolean", nullable: false, defaultValue: true),
                     created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
@@ -247,7 +292,7 @@ namespace Rakushu.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "reports",
-                schema: "curation",
+                schema: "report",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -592,7 +637,7 @@ namespace Rakushu.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "issue_details",
-                schema: "curation",
+                schema: "report",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -613,7 +658,7 @@ namespace Rakushu.Persistence.Migrations
                     table.ForeignKey(
                         name: "fk_issue_details_reports_report_id",
                         column: x => x.report_id,
-                        principalSchema: "curation",
+                        principalSchema: "report",
                         principalTable: "reports",
                         principalColumn: "id",
                         onDelete: ReferentialAction.SetNull);
@@ -1021,6 +1066,7 @@ namespace Rakushu.Persistence.Migrations
                     source_type = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
                     source_url = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
                     status = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    reject_reason = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
                     learner_id = table.Column<Guid>(type: "uuid", nullable: true),
                     created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                     updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
@@ -1246,7 +1292,7 @@ namespace Rakushu.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "learner_video_progresses",
-                schema: "learning",
+                schema: "tracking",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -1692,7 +1738,7 @@ namespace Rakushu.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "learner_encounter_events",
-                schema: "learning",
+                schema: "tracking",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -1737,7 +1783,7 @@ namespace Rakushu.Persistence.Migrations
 
             migrationBuilder.CreateTable(
                 name: "learner_encountered_learning_units",
-                schema: "learning",
+                schema: "tracking",
                 columns: table => new
                 {
                     id = table.Column<Guid>(type: "uuid", nullable: false),
@@ -2222,6 +2268,18 @@ namespace Rakushu.Persistence.Migrations
                 column: "transcript_segment_id");
 
             migrationBuilder.CreateIndex(
+                name: "ix_cloud_cost_records_year_month",
+                schema: "analytics",
+                table: "cloud_cost_records",
+                columns: new[] { "year", "month" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_cloud_usage_records_service_year_month",
+                schema: "analytics",
+                table: "cloud_usage_records",
+                columns: new[] { "service", "year", "month" });
+
+            migrationBuilder.CreateIndex(
                 name: "ix_content_categories_code",
                 schema: "knowledge",
                 table: "content_categories",
@@ -2332,7 +2390,7 @@ namespace Rakushu.Persistence.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "ix_issue_categories_non_oov_unique",
-                schema: "curation",
+                schema: "report",
                 table: "issue_categories",
                 columns: new[] { "target_type", "target_id", "category" },
                 unique: true,
@@ -2340,7 +2398,7 @@ namespace Rakushu.Persistence.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "ix_issue_categories_oov_span_unique",
-                schema: "curation",
+                schema: "report",
                 table: "issue_categories",
                 columns: new[] { "target_type", "target_id", "category", "start_char_index", "end_char_index" },
                 unique: true,
@@ -2348,26 +2406,26 @@ namespace Rakushu.Persistence.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "ix_issue_details_oov_span",
-                schema: "curation",
+                schema: "report",
                 table: "issue_details",
                 columns: new[] { "target_id", "start_char_index", "end_char_index" },
                 filter: "category = 'Oov' AND start_char_index IS NOT NULL AND end_char_index IS NOT NULL");
 
             migrationBuilder.CreateIndex(
                 name: "ix_issue_details_report_id",
-                schema: "curation",
+                schema: "report",
                 table: "issue_details",
                 column: "report_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_issue_details_target_type_target_id_category",
-                schema: "curation",
+                schema: "report",
                 table: "issue_details",
                 columns: new[] { "target_type", "target_id", "category" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_issue_details_user_id",
-                schema: "curation",
+                schema: "report",
                 table: "issue_details",
                 column: "user_id");
 
@@ -2423,99 +2481,99 @@ namespace Rakushu.Persistence.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "ix_learner_encounter_events_knowledge_meaning_id",
-                schema: "learning",
+                schema: "tracking",
                 table: "learner_encounter_events",
                 column: "knowledge_meaning_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_learner_encounter_events_learning_unit_id",
-                schema: "learning",
+                schema: "tracking",
                 table: "learner_encounter_events",
                 column: "learning_unit_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_learner_encounter_events_user_id_knowledge_meaning_id_encou",
-                schema: "learning",
+                schema: "tracking",
                 table: "learner_encounter_events",
                 columns: new[] { "user_id", "knowledge_meaning_id", "encountered_at" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_learner_encounter_events_user_id_video_id",
-                schema: "learning",
+                schema: "tracking",
                 table: "learner_encounter_events",
                 columns: new[] { "user_id", "video_id" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_learner_encounter_events_video_id",
-                schema: "learning",
+                schema: "tracking",
                 table: "learner_encounter_events",
                 column: "video_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_learner_encountered_learning_units_knowledge_meaning_id",
-                schema: "learning",
+                schema: "tracking",
                 table: "learner_encountered_learning_units",
                 column: "knowledge_meaning_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_learner_encountered_learning_units_knowledge_unit_id",
-                schema: "learning",
+                schema: "tracking",
                 table: "learner_encountered_learning_units",
                 column: "knowledge_unit_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_learner_encountered_learning_units_learning_unit_id",
-                schema: "learning",
+                schema: "tracking",
                 table: "learner_encountered_learning_units",
                 column: "learning_unit_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_learner_encountered_learning_units_user_id_knowledge_meanin",
-                schema: "learning",
+                schema: "tracking",
                 table: "learner_encountered_learning_units",
                 columns: new[] { "user_id", "knowledge_meaning_id" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_learner_encountered_learning_units_user_id_knowledge_unit_id",
-                schema: "learning",
+                schema: "tracking",
                 table: "learner_encountered_learning_units",
                 columns: new[] { "user_id", "knowledge_unit_id" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_learner_encountered_learning_units_user_id_learning_unit_id",
-                schema: "learning",
+                schema: "tracking",
                 table: "learner_encountered_learning_units",
                 columns: new[] { "user_id", "learning_unit_id" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_learner_encountered_learning_units_user_id_video_id",
-                schema: "learning",
+                schema: "tracking",
                 table: "learner_encountered_learning_units",
                 columns: new[] { "user_id", "video_id" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_learner_encountered_learning_units_video_id",
-                schema: "learning",
+                schema: "tracking",
                 table: "learner_encountered_learning_units",
                 column: "video_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_learner_video_progresses_user_id_last_watched_at",
-                schema: "learning",
+                schema: "tracking",
                 table: "learner_video_progresses",
                 columns: new[] { "user_id", "last_watched_at" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_learner_video_progresses_user_id_video_id",
-                schema: "learning",
+                schema: "tracking",
                 table: "learner_video_progresses",
                 columns: new[] { "user_id", "video_id" },
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "ix_learner_video_progresses_video_id",
-                schema: "learning",
+                schema: "tracking",
                 table: "learner_video_progresses",
                 column: "video_id");
 
@@ -2731,19 +2789,19 @@ namespace Rakushu.Persistence.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "ix_reports_status",
-                schema: "curation",
+                schema: "report",
                 table: "reports",
                 column: "status");
 
             migrationBuilder.CreateIndex(
                 name: "ix_reports_target_category_span",
-                schema: "curation",
+                schema: "report",
                 table: "reports",
                 columns: new[] { "target_type", "target_id", "category", "start_char_index", "end_char_index" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_reports_target_type_target_id_category",
-                schema: "curation",
+                schema: "report",
                 table: "reports",
                 columns: new[] { "target_type", "target_id", "category" });
 
@@ -3162,6 +3220,14 @@ namespace Rakushu.Persistence.Migrations
                 schema: "assistant");
 
             migrationBuilder.DropTable(
+                name: "cloud_cost_records",
+                schema: "analytics");
+
+            migrationBuilder.DropTable(
+                name: "cloud_usage_records",
+                schema: "analytics");
+
+            migrationBuilder.DropTable(
                 name: "content_knowledge_collections",
                 schema: "knowledge");
 
@@ -3183,11 +3249,11 @@ namespace Rakushu.Persistence.Migrations
 
             migrationBuilder.DropTable(
                 name: "issue_categories",
-                schema: "curation");
+                schema: "report");
 
             migrationBuilder.DropTable(
                 name: "issue_details",
-                schema: "curation");
+                schema: "report");
 
             migrationBuilder.DropTable(
                 name: "knowledge_unit_elements",
@@ -3195,15 +3261,15 @@ namespace Rakushu.Persistence.Migrations
 
             migrationBuilder.DropTable(
                 name: "learner_encounter_events",
-                schema: "learning");
+                schema: "tracking");
 
             migrationBuilder.DropTable(
                 name: "learner_encountered_learning_units",
-                schema: "learning");
+                schema: "tracking");
 
             migrationBuilder.DropTable(
                 name: "learner_video_progresses",
-                schema: "learning");
+                schema: "tracking");
 
             migrationBuilder.DropTable(
                 name: "media_assets",
@@ -3271,7 +3337,7 @@ namespace Rakushu.Persistence.Migrations
 
             migrationBuilder.DropTable(
                 name: "reports",
-                schema: "curation");
+                schema: "report");
 
             migrationBuilder.DropTable(
                 name: "messages",
