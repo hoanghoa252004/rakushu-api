@@ -83,8 +83,8 @@ internal sealed class CreateAttemptDetailHandler : IRequestHandler<CreateAttempt
 			if (string.IsNullOrWhiteSpace(request.SelectedAnswer) || QuizAnswerHelper.IsSkip(request.SelectedAnswer))
 				return Result.Failure<Guid>(QuizAttemptItemErrors.InvalidSelectedAnswer);
 
-			var typeCode = question.QuestionType?.Code;
-			bool isCorrect = CheckIsCorrect(request.SelectedAnswer, question.CorrectAnswer, question.Answers, typeCode);
+			var isTyping = QuizAnswerHelper.IsTypingQuestion(question.QuestionType);
+			bool isCorrect = CheckIsCorrect(request.SelectedAnswer, question.CorrectAnswer, question.Answers, isTyping);
 			int timeSpentMs = Math.Max(0, request.TimeSpentMs);
 			string storedAnswer = request.SelectedAnswer.Trim();
 
@@ -113,16 +113,14 @@ internal sealed class CreateAttemptDetailHandler : IRequestHandler<CreateAttempt
 		string? userAnswer,
 		string correctOptionId,
 		string choicesJson,
-		string? questionTypeCode)
+		bool isTyping)
 	{
 		if (string.IsNullOrWhiteSpace(userAnswer))
 			return false;
 
 		var trimmedUser = userAnswer.Trim();
 
-		if (string.Equals(questionTypeCode, "TYPE_READING", StringComparison.OrdinalIgnoreCase) ||
-		    string.Equals(questionTypeCode, "TYPE_MEANING", StringComparison.OrdinalIgnoreCase) ||
-		    string.Equals(questionTypeCode, "AUDIO_DICTATION", StringComparison.OrdinalIgnoreCase))
+		if (isTyping)
 		{
 			return string.Equals(trimmedUser, correctOptionId.Trim(), StringComparison.OrdinalIgnoreCase);
 		}

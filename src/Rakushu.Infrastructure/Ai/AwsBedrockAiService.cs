@@ -1,6 +1,5 @@
 using Amazon.BedrockRuntime;
 using Amazon.BedrockRuntime.Model;
-using Microsoft.Extensions.Options;
 using Rakushu.Application.Abstractions.Infrastructure.Ai;
 using Rakushu.Infrastructure.Extensions.Options;
 using System.Runtime.CompilerServices;
@@ -50,7 +49,13 @@ internal sealed class AwsBedrockAiService : IAiService
 			ModelId = _settings.BedrockChatModelId,
 			Messages = BuildMessages(request),
 			System = BuildSystem(request),
-			InferenceConfig = new InferenceConfiguration { MaxTokens = 2048, Temperature = 0.3f }
+			InferenceConfig = new InferenceConfiguration
+			{
+				MaxTokens = 2048,
+				Temperature = request.TemperatureOverride.HasValue
+					? Math.Clamp(request.TemperatureOverride.Value, 0f, 1f)
+					: 0.3f
+			}
 		};
 
 		if (!string.IsNullOrWhiteSpace(_settings.BedrockGuardrailId))
@@ -79,7 +84,13 @@ internal sealed class AwsBedrockAiService : IAiService
 			ModelId = _settings.BedrockChatModelId,
 			Messages = BuildMessages(request),
 			System = BuildSystem(request),
-			InferenceConfig = new InferenceConfiguration { MaxTokens = 2048, Temperature = 0.3f }
+			InferenceConfig = new InferenceConfiguration
+			{
+				MaxTokens = 2048,
+				Temperature = request.TemperatureOverride.HasValue
+					? Math.Clamp(request.TemperatureOverride.Value, 0f, 1f)
+					: 0.3f
+			}
 		};
 
 		if (!string.IsNullOrWhiteSpace(_settings.BedrockGuardrailId))
@@ -159,9 +170,18 @@ internal sealed class AwsBedrockAiService : IAiService
 
 	private List<SystemContentBlock> BuildSystem(AiChatRequest request)
 	{
-		var prompt = string.IsNullOrWhiteSpace(_settings.AssistantSystemPrompt)
-			? DefaultSystemPrompt
-			: _settings.AssistantSystemPrompt;
+		string prompt;
+		if (!string.IsNullOrWhiteSpace(request.SystemPromptOverride))
+		{
+			prompt = request.SystemPromptOverride.Trim();
+		}
+		else
+		{
+			var assistantPrompt = _settings.AssistantSystemPrompt;
+			prompt = string.IsNullOrWhiteSpace(assistantPrompt)
+				? DefaultSystemPrompt
+				: assistantPrompt;
+		}
 
 		var sb = new StringBuilder(prompt);
 		//sb.Append(InteractiveFormatPrompt);

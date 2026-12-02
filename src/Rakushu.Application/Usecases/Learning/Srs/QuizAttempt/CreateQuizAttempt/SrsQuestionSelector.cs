@@ -1,3 +1,4 @@
+using Rakushu.Domain.Entities.Srs.QuestionType;
 using SavedItemEntity = Rakushu.Domain.Entities.Srs.SavedItem.SavedItem;
 using BankQuestionEntity = Rakushu.Domain.Entities.Srs.BankQuestion.BankQuestion;
 
@@ -5,10 +6,6 @@ namespace Rakushu.Application.Usecases.Learning.Srs.QuizAttempt.CreateQuizAttemp
 
 internal static class SrsQuestionSelector
 {
-	private static readonly string[] RecognitionTypes = ["WORD_TO_MEANING", "KANJI_TO_READING", "READING_TO_KANJI"];
-	private static readonly string[] ContextualTypes = ["VIDEO_CLOZE", "TEXT_CLOZE", "READING_TO_KANJI"];
-	private static readonly string[] ProductionTypes = ["AUDIO_DICTATION", "TYPE_READING"];
-
 	public static BankQuestionEntity PickQuestionForSrsStage(
 		SavedItemEntity item,
 		IReadOnlyList<BankQuestionEntity> matchingQuestions)
@@ -25,39 +22,39 @@ internal static class SrsQuestionSelector
 			.Select(d => d.Repetitions)
 			.FirstOrDefault() ?? 0;
 
-		string[] primaryPreferences;
-		string[] secondaryPreferences;
+		QuestionSrsStage primaryStage;
+		QuestionSrsStage secondaryStage;
 
 		if (repetitions <= 1)
 		{
 			// Giai đoạn 1: Mới học (Rep 0 - 1) -> Nhận diện cơ bản (Recognition)
-			primaryPreferences = RecognitionTypes;
-			secondaryPreferences = ContextualTypes;
+			primaryStage = QuestionSrsStage.Recognition;
+			secondaryStage = QuestionSrsStage.Contextual;
 		}
 		else if (repetitions <= 4)
 		{
-			// Giai đoạn 2: Đang củng cố (Rep 2 - 4) -> Ngữ cảnh & Video/Text Cloze
-			primaryPreferences = ContextualTypes;
-			secondaryPreferences = ProductionTypes;
+			// Giai đoạn 2: Đang củng cố (Rep 2 - 4) -> Ngữ cảnh & Cloze (Contextual)
+			primaryStage = QuestionSrsStage.Contextual;
+			secondaryStage = QuestionSrsStage.Production;
 		}
 		else
 		{
-			// Giai đoạn 3: Thành thạo / Master (Rep > 4) -> Active Recall: Dictation & Typing
-			primaryPreferences = ProductionTypes;
-			secondaryPreferences = ContextualTypes;
+			// Giai đoạn 3: Thành thạo / Master (Rep > 4) -> Active Recall: Gõ phím / Sản xuất (Production)
+			primaryStage = QuestionSrsStage.Production;
+			secondaryStage = QuestionSrsStage.Contextual;
 		}
 
-		// 1. Try finding questions matching primary preferences
+		// 1. Try finding questions matching primary SRS stage
 		var primaryMatches = matchingQuestions
-			.Where(q => q.QuestionType?.Code is not null && primaryPreferences.Contains(q.QuestionType.Code, StringComparer.OrdinalIgnoreCase))
+			.Where(q => q.QuestionType?.SrsStage == primaryStage)
 			.ToList();
 
 		if (primaryMatches.Count > 0)
 			return primaryMatches[Random.Shared.Next(primaryMatches.Count)];
 
-		// 2. Fallback to secondary preferences
+		// 2. Fallback to secondary SRS stage
 		var secondaryMatches = matchingQuestions
-			.Where(q => q.QuestionType?.Code is not null && secondaryPreferences.Contains(q.QuestionType.Code, StringComparer.OrdinalIgnoreCase))
+			.Where(q => q.QuestionType?.SrsStage == secondaryStage)
 			.ToList();
 
 		if (secondaryMatches.Count > 0)

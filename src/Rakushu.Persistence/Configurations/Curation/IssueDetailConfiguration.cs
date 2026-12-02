@@ -10,7 +10,7 @@ internal sealed class IssueDetailConfiguration : IEntityTypeConfiguration<IssueD
 {
 	public void Configure(EntityTypeBuilder<IssueDetail> builder)
 	{
-		builder.ToTable("issue_details", "curation");
+		builder.ToTable("issue_details", "report");
 
 		builder.HasKey(id => id.Id);
 		builder.Property(id => id.Id)

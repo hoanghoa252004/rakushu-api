@@ -178,6 +178,7 @@ public sealed record F1VideoLearningSummaryDto(
 	int UploadedTotalDurationSeconds,
 	int AiReadyCount,
 	int AiProcessingCount,
+	int RejectedCount,
 	int TotalSavedWords,
 	int TotalTopicsCount,
 	string TopCategoryName,

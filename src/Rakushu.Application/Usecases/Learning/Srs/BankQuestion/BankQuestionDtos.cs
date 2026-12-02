@@ -1,4 +1,5 @@
 using Rakushu.Domain.Entities.Srs.BankQuestion;
+using Rakushu.Domain.Entities.Srs.QuestionType;
 
 namespace Rakushu.Application.Usecases.Learning.Srs.BankQuestion;
 
@@ -45,7 +46,9 @@ public sealed record BankQuestionDetailDto(
 	DateTimeOffset UpdatedAt,
 	string MediaType = "NONE",
 	string? MediaUrl = null,
-	QuestionMediaMetadataDto? MediaMetadata = null);
+	QuestionMediaMetadataDto? MediaMetadata = null,
+	QuestionAnswerMode? QuestionTypeAnswerMode = null,
+	QuestionSrsStage? QuestionTypeSrsStage = null);
 
 public sealed record BankQuestionReviewItemDto(
 	Guid Id,

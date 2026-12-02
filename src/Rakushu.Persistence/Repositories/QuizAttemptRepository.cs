@@ -76,13 +76,15 @@ public sealed class QuizAttemptRepository : BaseRepository<QuizAttempt, QuizAtte
 		UserId userId,
 		IReadOnlyCollection<SavedItemId> savedItemIds,
 		QuizAttemptId excludeAttemptId,
+		DateTimeOffset? beforeCompletedAt = null,
+		QuizAttemptMode? mode = null,
 		CancellationToken cancellationToken = default)
 	{
 		if (savedItemIds.Count == 0)
 			return new Dictionary<Guid, QuizItemAnswerHistory>();
 
 		var typedItemIds = savedItemIds.Distinct().ToArray();
-		var answerRows = await _context.QuizAttemptItems
+		var query = _context.QuizAttemptItems
 			.AsNoTracking()
 			.Where(item =>
 				typedItemIds.Contains(item.Question.SavedItemId) &&
@@ -91,7 +93,23 @@ public sealed class QuizAttemptRepository : BaseRepository<QuizAttempt, QuizAtte
 				item.QuizAttempt.Status == QuizAttemptStatus.Completed &&
 				item.QuizAttempt.CompletedAt != null &&
 				item.AnsweredAt != null &&
-				item.IsCorrect != null)
+				item.IsCorrect != null);
+
+		if (beforeCompletedAt.HasValue)
+		{
+			var cutoff = beforeCompletedAt.Value;
+			query = query.Where(item => item.QuizAttempt.CompletedAt < cutoff);
+		}
+
+		if (mode.HasValue)
+		{
+			var targetMode = mode.Value;
+			query = query.Where(item => item.QuizAttempt.Mode == targetMode);
+		}
+
+		var answerRows = await query
+			.OrderByDescending(item => item.QuizAttempt.CompletedAt)
+			.ThenByDescending(item => item.AnsweredAt)
 			.Select(item => new
 			{
 				SavedItemId = item.Question.SavedItemId.Value,
@@ -106,7 +124,8 @@ public sealed class QuizAttemptRepository : BaseRepository<QuizAttempt, QuizAtte
 				group => new QuizItemAnswerHistory(
 					group.Count(),
 					group.Count(item => item.IsCorrect),
-					group.Count(item => !item.IsCorrect)));
+					group.Count(item => !item.IsCorrect),
+					group.TakeWhile(item => item.IsCorrect).Count()));
 	}
 
 	public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<QuizItemFeedbackHistory>>> GetFeedbackHistoryBySavedItemAsync(
@@ -114,13 +133,15 @@ public sealed class QuizAttemptRepository : BaseRepository<QuizAttempt, QuizAtte
 		IReadOnlyCollection<SavedItemId> savedItemIds,
 		QuizAttemptId excludeAttemptId,
 		int maxEntriesPerItem = 3,
+		DateTimeOffset? beforeCompletedAt = null,
+		QuizAttemptMode? mode = null,
 		CancellationToken cancellationToken = default)
 	{
 		if (savedItemIds.Count == 0 || maxEntriesPerItem <= 0)
 			return new Dictionary<Guid, IReadOnlyList<QuizItemFeedbackHistory>>();
 
 		var typedItemIds = savedItemIds.Distinct().ToArray();
-		var history = await _context.QuizAttemptItems
+		var query = _context.QuizAttemptItems
 			.AsNoTracking()
 			.Where(item =>
 				typedItemIds.Contains(item.Question.SavedItemId) &&
@@ -129,8 +150,23 @@ public sealed class QuizAttemptRepository : BaseRepository<QuizAttempt, QuizAtte
 				item.QuizAttempt.Status == QuizAttemptStatus.Completed &&
 				item.QuizAttempt.CompletedAt != null &&
 				item.AnsweredAt != null &&
-				item.IsCorrect != null)
-			.OrderByDescending(item => item.AnsweredAt)
+				item.IsCorrect != null);
+
+		if (beforeCompletedAt.HasValue)
+		{
+			var cutoff = beforeCompletedAt.Value;
+			query = query.Where(item => item.QuizAttempt.CompletedAt < cutoff);
+		}
+
+		if (mode.HasValue)
+		{
+			var targetMode = mode.Value;
+			query = query.Where(item => item.QuizAttempt.Mode == targetMode);
+		}
+
+		var history = await query
+			.OrderByDescending(item => item.QuizAttempt.CompletedAt)
+			.ThenByDescending(item => item.AnsweredAt)
 			.Select(item => new
 			{
 				SavedItemId = item.Question.SavedItemId.Value,

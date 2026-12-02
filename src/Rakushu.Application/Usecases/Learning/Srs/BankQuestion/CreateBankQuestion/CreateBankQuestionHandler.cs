@@ -32,46 +32,6 @@ internal sealed class CreateBankQuestionHandler : IRequestHandler<CreateBankQues
 		CreateBankQuestionCommand request,
 		CancellationToken cancellationToken)
 	{
-		string answersJson = "[]";
-
-		if (request.Answers != null && request.Answers.Count > 0)
-		{
-			bool correctAnswerExists = request.Answers.Any(c =>
-				string.Equals(c.Id.Trim(), request.CorrectAnswer.Trim(), StringComparison.OrdinalIgnoreCase) ||
-				string.Equals(c.Text.Trim(), request.CorrectAnswer.Trim(), StringComparison.OrdinalIgnoreCase));
-
-			if (!correctAnswerExists)
-			{
-				return Result.Failure<Guid>(BankQuestionErrors.ChoiceNotFound);
-			}
-
-			bool duplicateChoiceIds = request.Answers
-				.GroupBy(c => c.Id.Trim(), StringComparer.OrdinalIgnoreCase)
-				.Any(g => g.Count() > 1);
-
-			if (duplicateChoiceIds)
-			{
-				return Result.Failure<Guid>(BankQuestionErrors.DuplicateChoiceId);
-			}
-
-			bool duplicateChoiceTexts = request.Answers
-				.GroupBy(c => c.Text.Trim(), StringComparer.OrdinalIgnoreCase)
-				.Any(g => g.Count() > 1);
-
-			if (duplicateChoiceTexts)
-			{
-				return Result.Failure<Guid>(BankQuestionErrors.DuplicateChoiceText);
-			}
-
-			var answersPayload = request.Answers.Select(c => new
-			{
-				id = c.Id.Trim(),
-				text = c.Text.Trim()
-			});
-
-			answersJson = JsonSerializer.Serialize(answersPayload);
-		}
-
 		return await _unitOfWork.ExecuteAsync(async () =>
 		{
 			var meaningId = KnowledgeMeaningId.From(request.KnowledgeMeaningId);
@@ -81,10 +41,59 @@ internal sealed class CreateBankQuestionHandler : IRequestHandler<CreateBankQues
 				return Result.Failure<Guid>(BankQuestionErrors.MeaningNotFound);
 			}
 
-			bool questionTypeExists = await _bankQuestionRepository.QuestionTypeExistsAsync(request.QuestionTypeId, cancellationToken);
-			if (!questionTypeExists)
+			var questionType = await _bankQuestionRepository.GetQuestionTypeByIdAsync(request.QuestionTypeId, cancellationToken);
+			if (questionType is null)
 			{
 				return Result.Failure<Guid>(BankQuestionErrors.QuestionTypeNotFound);
+			}
+
+			if (!questionType.IsActive)
+			{
+				return Result.Failure<Guid>(BankQuestionErrors.QuestionTypeInactive);
+			}
+
+			string answersJson = "[]";
+			if (questionType.AnswerMode == QuestionAnswerMode.MultipleChoice)
+			{
+				if (request.Answers is null || request.Answers.Count < 2)
+				{
+					return Result.Failure<Guid>(BankQuestionErrors.ChoicesRequiredForMultipleChoice);
+				}
+
+				bool correctAnswerExists = request.Answers.Any(c =>
+					string.Equals(c.Id.Trim(), request.CorrectAnswer.Trim(), StringComparison.OrdinalIgnoreCase) ||
+					string.Equals(c.Text.Trim(), request.CorrectAnswer.Trim(), StringComparison.OrdinalIgnoreCase));
+
+				if (!correctAnswerExists)
+				{
+					return Result.Failure<Guid>(BankQuestionErrors.ChoiceNotFound);
+				}
+
+				bool duplicateChoiceIds = request.Answers
+					.GroupBy(c => c.Id.Trim(), StringComparer.OrdinalIgnoreCase)
+					.Any(g => g.Count() > 1);
+
+				if (duplicateChoiceIds)
+				{
+					return Result.Failure<Guid>(BankQuestionErrors.DuplicateChoiceId);
+				}
+
+				bool duplicateChoiceTexts = request.Answers
+					.GroupBy(c => c.Text.Trim(), StringComparer.OrdinalIgnoreCase)
+					.Any(g => g.Count() > 1);
+
+				if (duplicateChoiceTexts)
+				{
+					return Result.Failure<Guid>(BankQuestionErrors.DuplicateChoiceText);
+				}
+
+				var answersPayload = request.Answers.Select(c => new
+				{
+					id = c.Id.Trim(),
+					text = c.Text.Trim()
+				});
+
+				answersJson = JsonSerializer.Serialize(answersPayload);
 			}
 
 			var existing = await _bankQuestionRepository.FindDuplicateAsync(

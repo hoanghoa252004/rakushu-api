@@ -67,7 +67,9 @@ internal sealed class GetBankQuestionByIdHandler : IRequestHandler<GetBankQuesti
 			bq.UpdatedAt,
 			bq.MediaType,
 			resolvedMediaUrl,
-			parsedMetadata);
+			parsedMetadata,
+			bq.QuestionType?.AnswerMode,
+			bq.QuestionType?.SrsStage);
 
 		return Result.Success(dto);
 	}

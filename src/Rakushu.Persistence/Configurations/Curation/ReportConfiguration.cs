@@ -9,7 +9,7 @@ internal sealed class ReportConfiguration : IEntityTypeConfiguration<Report>
 {
 	public void Configure(EntityTypeBuilder<Report> builder)
 	{
-		builder.ToTable("reports", "curation");
+		builder.ToTable("reports", "report");
 
 		builder.HasKey(r => r.Id);
 		builder.Property(r => r.Id)

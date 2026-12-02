@@ -70,16 +70,16 @@ internal static class SwaggerExtension
 				Description = "APIs for Spaced Repetition System (SRS) including Vocabulary Items, Quizzes, and Flashcard Sessions."
 			});
 
-			options.SwaggerDoc("curation", new OpenApiInfo
+			options.SwaggerDoc("report", new OpenApiInfo
 			{
-				Title = "Curation API",
+				Title = "Report API",
 				Version = "v1",
 				Description = "APIs for Learner Issue Reporting and Curator Triage."
 			});
 
-			options.SwaggerDoc("learning", new OpenApiInfo
+			options.SwaggerDoc("tracking", new OpenApiInfo
 			{
-				Title = "Learning API",
+				Title = "Tracking API",
 				Version = "v1",
 				Description = "APIs for Learner Video Watch History, Playback Progress Tracking, Krashen i+1 Recommendations, and Immersion Vocabulary Coverage."
 			});
@@ -146,8 +146,8 @@ internal static class SwaggerExtension
 			options.SwaggerEndpoint("/swagger/knowledge/swagger.json", "Knowledge API");
 			options.SwaggerEndpoint("/swagger/shadowing/swagger.json", "Shadowing API");
 			options.SwaggerEndpoint("/swagger/srs/swagger.json", "SRS API");
-			options.SwaggerEndpoint("/swagger/curation/swagger.json", "Curation API");
-			options.SwaggerEndpoint("/swagger/learning/swagger.json", "Learning API");
+			options.SwaggerEndpoint("/swagger/report/swagger.json", "Report API");
+			options.SwaggerEndpoint("/swagger/tracking/swagger.json", "Tracking API");
 			options.SwaggerEndpoint("/swagger/analytics/swagger.json", "Analytics API");
 			options.SwaggerEndpoint("/swagger/assistant/swagger.json", "Assistant API");
 			options.SwaggerEndpoint("/swagger/configuration/swagger.json", "Configuration API");

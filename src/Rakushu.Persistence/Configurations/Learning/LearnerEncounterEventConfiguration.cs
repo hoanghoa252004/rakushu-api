@@ -12,7 +12,7 @@ internal sealed class LearnerEncounterEventConfiguration : IEntityTypeConfigurat
 {
 	public void Configure(EntityTypeBuilder<LearnerEncounterEvent> builder)
 	{
-		builder.ToTable("learner_encounter_events", "learning");
+		builder.ToTable("learner_encounter_events", "tracking");
 
 		builder.HasKey(x => x.Id);
 

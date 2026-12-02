@@ -4,15 +4,15 @@ internal static class VideoTrackingEndpointGroupExtension
 {
 	internal static RouteGroupBuilder MapLearningVideoTrackingEndpoints(this IEndpointRouteBuilder app)
 	{
-		return app.MapGroup("/api/learning/videos")
+		return app.MapGroup("/api/tracking/videos")
 			.WithTags("Watch History & Progress")
-			.WithGroupName("learning");
+			.WithGroupName("tracking");
 	}
 
 	internal static RouteGroupBuilder MapLearningTrackingAnalyticsEndpoints(this IEndpointRouteBuilder app)
 	{
-		return app.MapGroup("/api/learning/tracking")
+		return app.MapGroup("/api/tracking")
 			.WithTags("Immersion Analytics")
-			.WithGroupName("learning");
+			.WithGroupName("tracking");
 	}
 }

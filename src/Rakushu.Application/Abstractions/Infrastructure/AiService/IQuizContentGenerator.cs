@@ -36,21 +36,43 @@ public sealed record QuizFeedbackPrompt(
 	string? Reading = null,
 	string? SelectedAnswer = null,
 	string? CorrectAnswer = null,
-	string? Explanation = null)
+	string? Explanation = null,
+	int? PreviousConsecutiveCorrectCount = null)
 {
-	public string LearningContext => !IsCorrect
-		? PreviousIncorrectCount >= 2
-			? "RepeatedIncorrect"
-			: PreviousIncorrectCount == 1
-				? "IncorrectAgain"
-				: PreviousAttemptCount > 0
-					? "IncorrectAfterPriorCorrect"
-					: "FirstIncorrect"
-		: PreviousIncorrectCount > 0
-			? "CorrectAfterPriorMistakes"
-			: PreviousAttemptCount > 0
-				? "CorrectAgain"
-				: "FirstCorrect";
+	public string LearningContext
+	{
+		get
+		{
+			if (PreviousAttemptCount <= 0)
+			{
+				return IsCorrect ? "FirstCorrect" : "FirstIncorrect";
+			}
+
+			var lastAttempt = PreviousFeedbackHistory?.FirstOrDefault();
+			if (IsCorrect)
+			{
+				if (lastAttempt is { IsCorrect: false } ||
+					(lastAttempt is null && (PreviousConsecutiveCorrectCount == 0 || PreviousIncorrectCount >= PreviousAttemptCount)))
+				{
+					return "CorrectAfterPriorMistakes";
+				}
+
+				return "CorrectAgain";
+			}
+
+			if (lastAttempt is { IsCorrect: true } ||
+				(lastAttempt is null && PreviousConsecutiveCorrectCount > 0))
+			{
+				return "IncorrectAfterPriorCorrect";
+			}
+
+			return PreviousIncorrectCount >= 2
+				? "RepeatedIncorrect"
+				: PreviousIncorrectCount == 1
+					? "IncorrectAgain"
+					: "IncorrectAfterPriorCorrect";
+		}
+	}
 }
 
 public sealed record QuizFeedbackHistoryEntry(

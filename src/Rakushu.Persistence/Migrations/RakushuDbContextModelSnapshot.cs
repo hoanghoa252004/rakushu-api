@@ -493,7 +493,7 @@ namespace Rakushu.Persistence.Migrations
                         .HasDatabaseName("ix_issue_categories_oov_span_unique")
                         .HasFilter("start_char_index IS NOT NULL AND end_char_index IS NOT NULL");
 
-                    b.ToTable("issue_categories", "curation");
+                    b.ToTable("issue_categories", "report");
                 });
 
             modelBuilder.Entity("Rakushu.Domain.Entities.Curation.Report.IssueDetail.IssueDetail", b =>
@@ -563,7 +563,7 @@ namespace Rakushu.Persistence.Migrations
                     b.HasIndex("TargetType", "TargetId", "Category")
                         .HasDatabaseName("ix_issue_details_target_type_target_id_category");
 
-                    b.ToTable("issue_details", "curation");
+                    b.ToTable("issue_details", "report");
                 });
 
             modelBuilder.Entity("Rakushu.Domain.Entities.Curation.Report.Report", b =>
@@ -638,7 +638,7 @@ namespace Rakushu.Persistence.Migrations
                     b.HasIndex("TargetType", "TargetId", "Category", "StartCharIndex", "EndCharIndex")
                         .HasDatabaseName("ix_reports_target_category_span");
 
-                    b.ToTable("reports", "curation");
+                    b.ToTable("reports", "report");
                 });
 
             modelBuilder.Entity("Rakushu.Domain.Entities.Identity.Role.Role", b =>
@@ -1461,7 +1461,7 @@ namespace Rakushu.Persistence.Migrations
                     b.HasIndex("UserId", "KnowledgeMeaningId", "EncounteredAt")
                         .HasDatabaseName("ix_learner_encounter_events_user_id_knowledge_meaning_id_encou");
 
-                    b.ToTable("learner_encounter_events", "learning");
+                    b.ToTable("learner_encounter_events", "tracking");
                 });
 
             modelBuilder.Entity("Rakushu.Domain.Entities.Learning.LearnerEncounteredLearningUnit.LearnerEncounteredLearningUnit", b =>
@@ -1545,7 +1545,7 @@ namespace Rakushu.Persistence.Migrations
                     b.HasIndex("UserId", "VideoId")
                         .HasDatabaseName("ix_learner_encountered_learning_units_user_id_video_id");
 
-                    b.ToTable("learner_encountered_learning_units", "learning");
+                    b.ToTable("learner_encountered_learning_units", "tracking");
                 });
 
             modelBuilder.Entity("Rakushu.Domain.Entities.Learning.LearnerVideoProgress.LearnerVideoProgress", b =>
@@ -1610,7 +1610,7 @@ namespace Rakushu.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_learner_video_progresses_user_id_video_id");
 
-                    b.ToTable("learner_video_progresses", "learning");
+                    b.ToTable("learner_video_progresses", "tracking");
                 });
 
             modelBuilder.Entity("Rakushu.Domain.Entities.Material.Bunsetsu.Bunsetsu", b =>
@@ -3017,6 +3017,14 @@ namespace Rakushu.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AnswerMode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("MultipleChoice")
+                        .HasColumnName("answer_mode");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -3049,6 +3057,14 @@ namespace Rakushu.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
+
+                    b.Property<string>("SrsStage")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Recognition")
+                        .HasColumnName("srs_stage");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")

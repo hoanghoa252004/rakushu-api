@@ -46,6 +46,16 @@ public sealed class BankQuestionRepository : BaseRepository<BankQuestion, BankQu
 			.AnyAsync(qt => qt.Id == id, cancellationToken);
 	}
 
+	public async Task<QuestionType?> GetQuestionTypeByIdAsync(
+		Guid questionTypeId,
+		CancellationToken cancellationToken = default)
+	{
+		var id = QuestionTypeId.From(questionTypeId);
+		return await _context.QuestionTypes
+			.AsNoTracking()
+			.FirstOrDefaultAsync(qt => qt.Id == id, cancellationToken);
+	}
+
 	public async Task<IReadOnlyList<BankQuestion>> GetByMeaningIdsAsync(
 		IEnumerable<KnowledgeMeaningId> meaningIds,
 		CancellationToken cancellationToken = default)
@@ -54,7 +64,10 @@ public sealed class BankQuestionRepository : BaseRepository<BankQuestion, BankQu
 		return await _context.BankQuestions
 			.Include(bq => bq.QuestionType)
 			.Include(bq => bq.KnowledgeMeaning)
-			.Where(bq => idList.Contains(bq.KnowledgeMeaningId) && bq.IsActive && bq.Status == QuestionStatus.Published)
+			.Where(bq => idList.Contains(bq.KnowledgeMeaningId)
+				&& bq.IsActive
+				&& bq.Status == QuestionStatus.Published
+				&& bq.QuestionType.IsActive)
 			.ToListAsync(cancellationToken);
 	}
 
@@ -65,7 +78,10 @@ public sealed class BankQuestionRepository : BaseRepository<BankQuestion, BankQu
 		return await _context.BankQuestions
 			.Include(bq => bq.QuestionType)
 			.Include(bq => bq.KnowledgeMeaning)
-			.Where(bq => bq.KnowledgeMeaningId == meaningId && bq.IsActive && bq.Status == QuestionStatus.Published)
+			.Where(bq => bq.KnowledgeMeaningId == meaningId
+				&& bq.IsActive
+				&& bq.Status == QuestionStatus.Published
+				&& bq.QuestionType.IsActive)
 			.ToListAsync(cancellationToken);
 	}
 

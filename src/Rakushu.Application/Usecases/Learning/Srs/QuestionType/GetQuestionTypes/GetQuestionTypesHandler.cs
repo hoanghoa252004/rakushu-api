@@ -17,17 +17,28 @@ internal sealed class GetQuestionTypesHandler : IRequestHandler<GetQuestionTypes
 		GetQuestionTypesQuery request,
 		CancellationToken cancellationToken)
 	{
-		var types = await _questionTypeRepository.GetActiveQuestionTypesAsync(cancellationToken);
+		var types = await _questionTypeRepository.GetQuestionTypesAsync(
+			request.IncludeInactive,
+			request.SearchTerm,
+			cancellationToken);
+
+		var counts = await _questionTypeRepository.GetQuestionCountsByTypeIdsAsync(
+			types.Select(qt => qt.Id),
+			cancellationToken);
 
 		var dtos = types
-			.OrderBy(qt => qt.Code)
 			.Select(qt => new QuestionTypeDto(
 				qt.Id.Value,
 				qt.Code,
 				qt.Name,
 				qt.Description,
 				qt.ExpectedDurationSeconds,
-				qt.IsActive))
+				qt.IsActive,
+				counts.GetValueOrDefault(qt.Id.Value, 0),
+				qt.CreatedAt,
+				qt.UpdatedAt,
+				qt.AnswerMode,
+				qt.SrsStage))
 			.ToList();
 
 		return Result.Success<IReadOnlyList<QuestionTypeDto>>(dtos);
