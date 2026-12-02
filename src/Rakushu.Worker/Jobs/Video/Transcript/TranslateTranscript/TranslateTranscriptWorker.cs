@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using Rakushu.Application.Usecases.Material.Transcript.TranslateTranscript;
 using System;
 using System.Collections.Generic;
@@ -11,7 +11,7 @@ namespace Rakushu.Worker.Jobs.Video.Transcript.TranslateTranscript;
 public sealed class TranslateTranscriptWorker(IServiceScopeFactory scopeFactory, ILogger<TranslateTranscriptWorker> logger) : BackgroundService
 {
 	private static readonly TimeSpan Interval =
-		TimeSpan.FromSeconds(5);
+		TimeSpan.FromSeconds(10);
 
 	protected override async Task ExecuteAsync(
 		CancellationToken stoppingToken)

@@ -8,7 +8,7 @@ public sealed class ShadowingSessionCompletionWorker(
 	ILogger<ShadowingSessionCompletionWorker> logger) : BackgroundService
 {
 	private const int BatchSize = 100;
-	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
+	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
 
 	protected override async Task ExecuteAsync(CancellationToken stoppingToken)
 	{

@@ -195,6 +195,7 @@ public sealed class VideoRepository : BaseRepository<Video, VideoId>, IVideoRepo
 				&& !matchedVideoIds.Contains(v.Id))
 			.OrderBy(v => v.CreatedAt)
 			.Take(batchSize)
+			.AsSplitQuery()
 			.ToListAsync(cancellationToken);
 	}
 

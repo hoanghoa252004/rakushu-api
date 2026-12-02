@@ -147,21 +147,21 @@ internal sealed class YtDlpVideoImportService : IVideoImportService
 
 		var upload = await _storageService.CreateMultipartUploadAsync(key, contentType, cancellationToken);
 
+		var buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(PartSizeBytes);
 		try
 		{
 			var parts = new List<CompletedPartDto>();
 			long totalBytes = 0;
 			var partNumber = 1;
-			var buffer = new byte[PartSizeBytes];
 
 			await using var file = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
 
 			while (true)
 			{
 				var read = 0;
-				while (read < buffer.Length)
+				while (read < PartSizeBytes)
 				{
-					var n = await file.ReadAsync(buffer.AsMemory(read), cancellationToken);
+					var n = await file.ReadAsync(buffer.AsMemory(read, PartSizeBytes - read), cancellationToken);
 					if (n == 0) break;
 					read += n;
 				}
@@ -178,7 +178,7 @@ internal sealed class YtDlpVideoImportService : IVideoImportService
 				totalBytes += read;
 				partNumber++;
 
-				if (read < buffer.Length)
+				if (read < PartSizeBytes)
 					break;
 			}
 
@@ -190,6 +190,10 @@ internal sealed class YtDlpVideoImportService : IVideoImportService
 		{
 			await _storageService.AbortMultipartUploadAsync(key, upload.UploadId, CancellationToken.None);
 			throw;
+		}
+		finally
+		{
+			System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
 		}
 	}
 }

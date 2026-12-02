@@ -124,6 +124,10 @@ public class RakushuDbContext : DbContext, IUnitOfWork
 	// Processing
 	public DbSet<Rakushu.Domain.Entities.Processing.ProcessingJobLog.ProcessingJobLog> ProcessingJobLogs => Set<Rakushu.Domain.Entities.Processing.ProcessingJobLog.ProcessingJobLog>();
 
+	// Analytics
+	public DbSet<Rakushu.Domain.Entities.Analytics.CloudBilling.CloudCostRecord> CloudCostRecords => Set<Rakushu.Domain.Entities.Analytics.CloudBilling.CloudCostRecord>();
+	public DbSet<Rakushu.Domain.Entities.Analytics.CloudBilling.CloudUsageRecord> CloudUsageRecords => Set<Rakushu.Domain.Entities.Analytics.CloudBilling.CloudUsageRecord>();
+
 	// Subscriptions
 	public DbSet<Entitlement> Entitlements => Set<Entitlement>();
 	public DbSet<Feature> Features => Set<Feature>();

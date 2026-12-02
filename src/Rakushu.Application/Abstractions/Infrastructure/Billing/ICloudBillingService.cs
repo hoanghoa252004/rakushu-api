@@ -36,6 +36,7 @@ public sealed record CloudUsageLine(
 	decimal Cost,
 	string Currency);
 
+/// <summary>Reads billing data from the snapshot stored in the database (synced daily by the worker).</summary>
 public interface ICloudBillingService
 {
 	/// <summary>Costs of every AWS and Azure service grouped by service and month.</summary>

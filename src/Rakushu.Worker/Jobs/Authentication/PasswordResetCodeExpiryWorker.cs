@@ -6,7 +6,7 @@ namespace Rakushu.Worker.Jobs.Authentication;
 public sealed class PasswordResetCodeExpiryWorker(IServiceScopeFactory scopeFactory, ILogger<PasswordResetCodeExpiryWorker> logger)
 	: BackgroundService
 {
-	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
+	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
 
 	protected override async Task ExecuteAsync(CancellationToken stoppingToken)
 	{

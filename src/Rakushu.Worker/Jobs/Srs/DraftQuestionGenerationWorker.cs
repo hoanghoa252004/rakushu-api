@@ -11,7 +11,7 @@ public sealed class DraftQuestionGenerationWorker(
 	ILogger<DraftQuestionGenerationWorker> logger) : BackgroundService
 {
 	private const int BatchSize = 10;
-	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
+	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
 
 	protected override async Task ExecuteAsync(CancellationToken stoppingToken)
 	{

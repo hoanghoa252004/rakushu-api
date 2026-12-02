@@ -73,6 +73,9 @@ public static class PersistenceServiceCollectionExtensions
 		services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<RakushuDbContext>());
 
 		services.AddScoped<ISystemConfigurationRepository, SystemConfigurationRepository>();
+		services.AddScoped<CloudBillingSnapshotService>();
+		services.AddScoped<Rakushu.Application.Abstractions.Infrastructure.Billing.ICloudBillingService>(sp => sp.GetRequiredService<CloudBillingSnapshotService>());
+		services.AddScoped<Rakushu.Application.Abstractions.Infrastructure.Billing.ICloudBillingSnapshotStore>(sp => sp.GetRequiredService<CloudBillingSnapshotService>());
 		services.AddScoped<Rakushu.Application.Abstractions.Infrastructure.JobLog.IProcessingJobLogService, ProcessingJobLogService>();
 		services.AddScoped<Rakushu.Application.Abstractions.Infrastructure.Configuration.ISystemConfigurationProvider, SystemConfigurationProvider>();
 		//services.AddHostedService<Rakushu.Persistence.Configuration.SystemConfigurationSeeder>();

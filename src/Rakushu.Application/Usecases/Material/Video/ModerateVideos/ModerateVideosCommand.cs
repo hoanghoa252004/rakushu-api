@@ -39,7 +39,7 @@ internal sealed class ModerateVideosHandler(
 					if (asset is null)
 					{
 						logger.LogWarning("Video {VideoId} has no video asset; rejecting.", video.Id.Value);
-						video.ChangeStatus(VideoStatus.Rejected);
+						video.Reject("Không tìm thấy tệp video để kiểm duyệt.");
 						decided++;
 						continue;
 					}
@@ -88,7 +88,7 @@ internal sealed class ModerateVideosHandler(
 							video.Id.Value,
 							status.Language.State, status.Language.LanguageCode, status.Language.FailureReason,
 							status.Content.State, string.Join(", ", status.Content.FlaggedLabels), status.Content.FailureReason);
-						video.ChangeStatus(VideoStatus.Rejected);
+						video.Reject(BuildRejectReason(status, isJapanese, isSafe));
 					}
 
 					decided++;
@@ -106,6 +106,55 @@ internal sealed class ModerateVideosHandler(
 			return Result.Success(decided);
 		}, cancellationToken);
 	}
+
+	private static string BuildRejectReason(VideoModerationStatus status, bool isJapanese, bool isSafe)
+	{
+		var reasons = new List<string>();
+
+		if (!isJapanese)
+		{
+			var language = status.Language;
+			if (language.State == ModerationJobState.Failed)
+			{
+				reasons.Add("Không thể xác định ngôn ngữ trong video" +
+					(string.IsNullOrWhiteSpace(language.FailureReason) ? "." : $" ({language.FailureReason})."));
+			}
+			else
+			{
+				var languageName = ToLanguageName(language.LanguageCode);
+				var score = language.Score is { } s ? $" {Math.Round(s * 100):0}%" : string.Empty;
+				reasons.Add($"Ngôn ngữ hiện trong video{score} là {languageName} nên không phù hợp với Rakushu (chỉ chấp nhận video tiếng Nhật).");
+			}
+		}
+
+		if (!isSafe)
+		{
+			var content = status.Content;
+			if (content.State == ModerationJobState.Failed)
+			{
+				reasons.Add("Không thể kiểm duyệt nội dung hình ảnh của video" +
+					(string.IsNullOrWhiteSpace(content.FailureReason) ? "." : $" ({content.FailureReason})."));
+			}
+			else
+			{
+				reasons.Add("Video đang chứa hình ảnh hoặc nội dung không phù hợp với việc học tập" +
+					(content.FlaggedLabels.Count > 0 ? $" ({string.Join(", ", content.FlaggedLabels)})." : "."));
+			}
+		}
+
+		return string.Join(" ", reasons);
+	}
+
+	private static string ToLanguageName(string? code) => code switch
+	{
+		"ja-JP" => "Japanese",
+		"en-US" => "English",
+		"vi-VN" => "Vietnamese",
+		"ko-KR" => "Korean",
+		"zh-CN" => "Chinese",
+		null or "" => "không xác định",
+		_ => code
+	};
 
 	private async Task TrackAsync(
 		ProcessingJobLogInfo log,
