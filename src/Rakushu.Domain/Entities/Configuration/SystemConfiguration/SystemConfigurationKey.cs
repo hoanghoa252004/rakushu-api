@@ -48,5 +48,8 @@ public enum SystemConfigurationKey
 	VnPaySettings_BankCode,
 	VnPaySettings_PaymentExpiredInSeconds,
 	VnPaySettings_TransactionExpiredInSeconds,
-	VnPaySettings_TimeZoneId
+	VnPaySettings_TimeZoneId,
+
+	// Operation
+	Operation_MaxDurationUploadInMinutes
 }
