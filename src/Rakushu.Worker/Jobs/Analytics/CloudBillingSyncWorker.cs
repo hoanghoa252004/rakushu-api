@@ -8,7 +8,7 @@ public sealed class CloudBillingSyncWorker(
 	IServiceScopeFactory scopeFactory,
 	ILogger<CloudBillingSyncWorker> logger) : BackgroundService
 {
-	private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
+	private static readonly TimeSpan Interval = TimeSpan.FromMinutes(60*24);
 
 	protected override async Task ExecuteAsync(CancellationToken stoppingToken)
 	{
