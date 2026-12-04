@@ -42,7 +42,10 @@ internal sealed partial class CuratorAnalyticsQueryService
 		{
 			int total = collectionGroups.Where(x => x.CollectionType == type).Sum(x => x.Count);
 			int active = collectionGroups.Where(x => x.CollectionType == type && x.IsActive).Sum(x => x.Count);
-			return new CuratorCollectionTypeBreakdownDto(type.ToString(), total, active);
+			double percentage = totalCollections > 0
+				? Math.Round((double)total / totalCollections * 100.0, 1)
+				: 0.0;
+			return new CuratorCollectionTypeBreakdownDto(type.ToString(), total, active, percentage);
 		}).ToList();
 
 		// 2. Knowledge unit counts grouped by (SourceType, IsActive).

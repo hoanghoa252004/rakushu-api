@@ -54,7 +54,9 @@ public sealed record KnowledgeMatrixCellDto(
 public sealed record LearnerKnowledgeCoverageDto(
 	IReadOnlyList<ProficiencyLevelCoverageDto> ByProficiencyLevel,
 	IReadOnlyList<KnowledgeTypeCoverageDto> ByKnowledgeType,
-	IReadOnlyList<KnowledgeMatrixCellDto> Matrix);
+	IReadOnlyList<KnowledgeMatrixCellDto> Matrix,
+	int UnclassifiedSaved = 0,
+	int UnclassifiedMastered = 0);
 
 public sealed record QuizModeSummaryDto(
 	string Mode,

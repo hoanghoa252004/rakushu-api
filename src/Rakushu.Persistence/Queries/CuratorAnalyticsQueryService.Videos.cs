@@ -12,6 +12,8 @@ internal sealed partial class CuratorAnalyticsQueryService
 		VideoStatus.Reviewing,
 		VideoStatus.Pending,
 		VideoStatus.Processing,
+		VideoStatus.Importing,
+		VideoStatus.Moderating,
 		VideoStatus.Draft,
 		VideoStatus.Rejected,
 		VideoStatus.Archived
@@ -21,7 +23,7 @@ internal sealed partial class CuratorAnalyticsQueryService
 		DateTimeOffset windowStartUtc,
 		CancellationToken cancellationToken)
 	{
-		// 1. All-time status counts (all 7 VideoStatus values).
+		// 1. All-time status counts (all 9 VideoStatus values).
 		var rawStatusCounts = await _context.Videos
 			.AsNoTracking()
 			.GroupBy(v => v.Status)
@@ -46,7 +48,14 @@ internal sealed partial class CuratorAnalyticsQueryService
 			: 0.0;
 
 		var statusBreakdown = OrderedVideoStatuses
-			.Select(status => new CuratorStatusBreakdownDto(status.ToString(), statusMap.GetValueOrDefault(status)))
+			.Select(status =>
+			{
+				int count = statusMap.GetValueOrDefault(status);
+				double percentage = totalVideos > 0
+					? Math.Round((double)count / totalVideos * 100.0, 1)
+					: 0.0;
+				return new CuratorStatusBreakdownDto(status.ToString(), count, percentage);
+			})
 			.ToList();
 
 		// 2. Source type counts.

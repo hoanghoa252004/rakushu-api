@@ -204,12 +204,12 @@ internal sealed partial class LearnerAnalyticsQueryService
 			? Math.Round((double)attributedSavedCount / exploredVideosCount, 1)
 			: 0.0;
 
-		int totalForJlptPct = Math.Max(1, coverageStats.TotalSaved);
+		int classifiedJlptTotal = coverageStats.ByLevel.Sum(l => l.TotalSaved);
 		var jlptDistribution = coverageStats.ByLevel
 			.Select(l => new JlptDistributionItemDto(
 				l.Level,
 				l.TotalSaved,
-				coverageStats.TotalSaved > 0 ? (int)Math.Round((double)l.TotalSaved / totalForJlptPct * 100.0) : 0))
+				classifiedJlptTotal > 0 ? (int)Math.Round((double)l.TotalSaved / classifiedJlptTotal * 100.0) : 0))
 			.ToList();
 
 		return new F1VideoLearningSummaryDto(

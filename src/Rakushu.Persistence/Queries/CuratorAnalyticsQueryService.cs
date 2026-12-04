@@ -185,6 +185,9 @@ internal sealed partial class CuratorAnalyticsQueryService : ICuratorAnalyticsQu
 		double publishedRatePercent = totalQuestions > 0
 			? Math.Round((double)publishedCount / totalQuestions * 100.0, 1)
 			: 0.0;
+		double draftRatePercent = totalQuestions > 0
+			? Math.Round((double)draftCount / totalQuestions * 100.0, 1)
+			: 0.0;
 
 		var questionBankSummary = new CuratorQuestionBankSummaryCountsDto(
 			totalQuestions,
@@ -196,7 +199,8 @@ internal sealed partial class CuratorAnalyticsQueryService : ICuratorAnalyticsQu
 			withVideo,
 			withImage,
 			textOnly,
-			publishedRatePercent);
+			publishedRatePercent,
+			draftRatePercent);
 
 		var collectionCounts = await _context.KnowledgeCollections
 			.AsNoTracking()
