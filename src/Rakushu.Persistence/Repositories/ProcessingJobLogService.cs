@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Rakushu.Application.Abstractions.Infrastructure.Clock;
 using Rakushu.Application.Abstractions.Infrastructure.JobLog;
 using Rakushu.Domain.Entities.Processing.ProcessingJobLog;
@@ -10,7 +11,10 @@ namespace Rakushu.Persistence.Repositories;
 /// Each operation uses its own DbContext scope and commits immediately, independent of the
 /// caller's business transaction.
 /// </summary>
-internal sealed class ProcessingJobLogService(IServiceScopeFactory scopeFactory, ISystemClock clock)
+internal sealed class ProcessingJobLogService(
+	IServiceScopeFactory scopeFactory,
+	ISystemClock clock,
+	ILogger<ProcessingJobLogService> logger)
 	: IProcessingJobLogService
 {
 	public async Task<ProcessingJobLogInfo> StartAsync(
@@ -35,6 +39,9 @@ internal sealed class ProcessingJobLogService(IServiceScopeFactory scopeFactory,
 
 		db.ProcessingJobLogs.Add(log);
 		await db.SaveChangesAsync(cancellationToken);
+		logger.LogInformation(
+			"Job {JobType} created (log {JobLogId}, {TargetType} {TargetId}, service {Service}).",
+			jobType, log.Id.Value, targetType, targetId, serviceName);
 		return ToInfo(log);
 	}
 
@@ -63,13 +70,13 @@ internal sealed class ProcessingJobLogService(IServiceScopeFactory scopeFactory,
 	}
 
 	public Task SetJobLabelAsync(Guid jobLogId, string jobLabel, CancellationToken cancellationToken = default)
-		=> UpdateAsync(jobLogId, log => log.SetJobLabel(jobLabel), cancellationToken);
+		=> UpdateAsync(jobLogId, log => log.SetJobLabel(jobLabel), "Running", $" (external job {jobLabel})", cancellationToken);
 
 	public Task CompleteAsync(Guid jobLogId, string? output, CancellationToken cancellationToken = default)
-		=> UpdateAsync(jobLogId, log => log.Complete(output, clock.UtcNow.UtcDateTime), cancellationToken);
+		=> UpdateAsync(jobLogId, log => log.Complete(output, clock.UtcNow.UtcDateTime), "Completed", string.Empty, cancellationToken);
 
 	public Task FailAsync(Guid jobLogId, string? output, CancellationToken cancellationToken = default)
-		=> UpdateAsync(jobLogId, log => log.Fail(output, clock.UtcNow.UtcDateTime), cancellationToken);
+		=> UpdateAsync(jobLogId, log => log.Fail(output, clock.UtcNow.UtcDateTime), "Failed", string.Empty, cancellationToken);
 
 	public async Task<ProcessingJobLogInfo?> GetLatestAsync(
 		ProcessingJobType jobType,
@@ -151,7 +158,12 @@ internal sealed class ProcessingJobLogService(IServiceScopeFactory scopeFactory,
 			.ToListAsync(cancellationToken);
 	}
 
-	private async Task UpdateAsync(Guid jobLogId, Action<ProcessingJobLog> update, CancellationToken cancellationToken)
+	private async Task UpdateAsync(
+		Guid jobLogId,
+		Action<ProcessingJobLog> update,
+		string status,
+		string detail,
+		CancellationToken cancellationToken)
 	{
 		await using var scope = scopeFactory.CreateAsyncScope();
 		var db = scope.ServiceProvider.GetRequiredService<RakushuDbContext>();
@@ -162,6 +174,10 @@ internal sealed class ProcessingJobLogService(IServiceScopeFactory scopeFactory,
 
 		update(log);
 		await db.SaveChangesAsync(cancellationToken);
+
+		var level = status == "Failed" ? LogLevel.Warning : LogLevel.Information;
+		logger.Log(level, "Job {JobType} (log {JobLogId}, target {TargetId}) updated: {Status}{Detail}.",
+			log.JobType, jobLogId, log.TargetId, status, detail);
 	}
 
 	private static ProcessingJobLogInfo ToInfo(ProcessingJobLog log) => new(

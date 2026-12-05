@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -24,49 +25,50 @@ internal sealed class AzureCostManagementBillingClient
 		_config = config;
 	}
 
-	public async Task<IReadOnlyList<CloudServiceMonthlyCost>> GetMonthlyCostsAsync(
-		int year,
-		IReadOnlyCollection<int> months,
+	/// <summary>
+	/// Queries Azure Cost Management once for the whole range of the periods (grouped by service and meter),
+	/// then derives both the monthly service costs and the Azure Speech usage lines from that single result.
+	/// </summary>
+	public async Task<AzureBillingData> GetBillingAsync(
+		IReadOnlyList<CloudBillingPeriod> periods,
 		CancellationToken cancellationToken)
 	{
-		var rows = await QueryAsync(year, months, "ServiceName", null, cancellationToken);
+		var wanted = periods
+			.SelectMany(p => p.Months.Select(m => (p.Year, Month: m)))
+			.ToHashSet();
+		if (wanted.Count == 0)
+			return new AzureBillingData([], []);
 
-		return rows
-			.Select(r => new CloudServiceMonthlyCost(CloudProvider.Azure, r.Key, r.Month, r.Cost, r.Currency))
+		var first = wanted.Min(w => new DateTime(w.Year, w.Month, 1, 0, 0, 0, DateTimeKind.Utc));
+		var last = wanted.Max(w => new DateTime(w.Year, w.Month, 1, 0, 0, 0, DateTimeKind.Utc));
+
+		var rows = (await QueryAsync(first, last.AddMonths(1).AddSeconds(-1), cancellationToken))
+			.Where(r => wanted.Contains((r.Year, r.Month)))
 			.ToList();
+
+		var costs = rows
+			.GroupBy(r => (r.Year, r.Month, r.ServiceName, r.Currency))
+			.Select(g => (g.Key.Year, new CloudServiceMonthlyCost(
+				CloudProvider.Azure, g.Key.ServiceName, g.Key.Month, g.Sum(r => r.Cost), g.Key.Currency)))
+			.ToList();
+
+		var speech = rows
+			.Where(r => string.Equals(r.ServiceName, SpeechServiceName, StringComparison.OrdinalIgnoreCase))
+			.Select(r => (r.Year, new CloudUsageLine(r.Month, r.Meter, r.Quantity, null, r.Cost, r.Currency)))
+			.ToList();
+
+		return new AzureBillingData(costs, speech);
 	}
 
-	public async Task<IReadOnlyList<CloudUsageLine>> GetServiceUsageAsync(
-		int year,
-		IReadOnlyCollection<int> months,
+	private async Task<List<(int Year, int Month, string ServiceName, string Meter, decimal Cost, string Currency, decimal Quantity)>> QueryAsync(
+		DateTime from,
+		DateTime to,
 		CancellationToken cancellationToken)
 	{
-		var filter = new
-		{
-			dimensions = new { name = "ServiceName", @operator = "In", values = new[] { SpeechServiceName } }
-		};
-
-		var rows = await QueryAsync(year, months, "Meter", filter, cancellationToken);
-
-		return rows
-			.Select(r => new CloudUsageLine(r.Month, r.Key, r.Quantity, null, r.Cost, r.Currency))
-			.ToList();
-	}
-
-	private async Task<List<(int Month, string Key, decimal Cost, string Currency, decimal Quantity)>> QueryAsync(
-		int year,
-		IReadOnlyCollection<int> months,
-		string groupBy,
-		object? filter,
-		CancellationToken cancellationToken)
-	{
-		var result = new List<(int, string, decimal, string, decimal)>();
+		var result = new List<(int, int, string, string, decimal, string, decimal)>();
 
 		var subscriptionId = await _config.GetStringAsync(SystemConfigurationKey.AzureSettings_SubscriptionId, cancellationToken);
 		var accessToken = await GetAccessTokenAsync(cancellationToken);
-
-		var from = new DateTime(year, months.Min(), 1, 0, 0, 0, DateTimeKind.Utc);
-		var to = new DateTime(year, months.Max(), 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(1).AddSeconds(-1);
 
 		var body = new Dictionary<string, object?>
 		{
@@ -81,23 +83,20 @@ internal sealed class AzureCostManagementBillingClient
 					totalCost = new { name = "Cost", function = "Sum" },
 					totalQuantity = new { name = "UsageQuantity", function = "Sum" }
 				},
-				["grouping"] = new[] { new { type = "Dimension", name = groupBy } },
-				["filter"] = filter
+				["grouping"] = new[]
+				{
+					new { type = "Dimension", name = "ServiceName" },
+					new { type = "Dimension", name = "Meter" }
+				}
 			}
 		};
 
 		string? url = $"{ManagementBaseUrl}/subscriptions/{subscriptionId}/providers/Microsoft.CostManagement/query?api-version={ApiVersion}";
 
+		// A single query; only follows nextLink when Azure splits the result into pages.
 		while (!string.IsNullOrEmpty(url))
 		{
-			using var request = new HttpRequestMessage(HttpMethod.Post, url)
-			{
-				Content = JsonContent.Create(body, options: new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull })
-			};
-			request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-
-			using var response = await _httpClient.SendAsync(request, cancellationToken);
-			response.EnsureSuccessStatusCode();
+			using var response = await SendQueryAsync(url, body, accessToken, cancellationToken);
 
 			using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
 			var properties = json.RootElement.GetProperty("properties");
@@ -110,16 +109,13 @@ internal sealed class AzureCostManagementBillingClient
 			foreach (var row in properties.GetProperty("rows").EnumerateArray())
 			{
 				var values = row.EnumerateArray().ToList();
-
-				var month = ReadMonth(values[columns["BillingMonth"]]);
-				if (!months.Contains(month))
-				{
-					continue;
-				}
+				var (year, month) = ReadBillingMonth(values[columns["BillingMonth"]]);
 
 				result.Add((
+					year,
 					month,
-					columns.TryGetValue(groupBy, out var keyIdx) ? values[keyIdx].ToString() : "Unknown",
+					columns.TryGetValue("ServiceName", out var svcIdx) ? values[svcIdx].ToString() : "Unknown",
+					columns.TryGetValue("Meter", out var meterIdx) ? values[meterIdx].ToString() : "Unknown",
 					columns.TryGetValue("Cost", out var costIdx) ? values[costIdx].GetDecimal() : 0m,
 					columns.TryGetValue("Currency", out var curIdx) ? values[curIdx].GetString() ?? "USD" : "USD",
 					columns.TryGetValue("UsageQuantity", out var qtyIdx) ? values[qtyIdx].GetDecimal() : 0m));
@@ -131,6 +127,49 @@ internal sealed class AzureCostManagementBillingClient
 		}
 
 		return result;
+	}
+
+	private async Task<HttpResponseMessage> SendQueryAsync(
+		string url,
+		object body,
+		string accessToken,
+		CancellationToken cancellationToken)
+	{
+		const int maxAttempts = 3;
+		for (var attempt = 1; ; attempt++)
+		{
+			using var request = new HttpRequestMessage(HttpMethod.Post, url)
+			{
+				Content = JsonContent.Create(body, options: new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull })
+			};
+			request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+
+			var response = await _httpClient.SendAsync(request, cancellationToken);
+			if (response.StatusCode != HttpStatusCode.TooManyRequests || attempt >= maxAttempts)
+			{
+				response.EnsureSuccessStatusCode();
+				return response;
+			}
+
+			// Respect the throttling window Azure asks for before retrying the same page.
+			var retryAfter = response.Headers.RetryAfter?.Delta
+				?? ReadRetryAfterSeconds(response)
+				?? TimeSpan.FromSeconds(30);
+			response.Dispose();
+			await Task.Delay(retryAfter, cancellationToken);
+		}
+	}
+
+	private static TimeSpan? ReadRetryAfterSeconds(HttpResponseMessage response)
+	{
+		foreach (var header in new[] { "x-ms-ratelimit-microsoft.costmanagement-entity-retry-after", "x-ms-ratelimit-microsoft.costmanagement-qpu-retry-after" })
+		{
+			if (response.Headers.TryGetValues(header, out var values)
+				&& int.TryParse(values.FirstOrDefault(), out var seconds))
+				return TimeSpan.FromSeconds(seconds);
+		}
+
+		return null;
 	}
 
 	private async Task<string> GetAccessTokenAsync(CancellationToken cancellationToken)
@@ -157,14 +196,20 @@ internal sealed class AzureCostManagementBillingClient
 			?? throw new InvalidOperationException("Azure access token was not returned.");
 	}
 
-	private static int ReadMonth(JsonElement value)
+	private static (int Year, int Month) ReadBillingMonth(JsonElement value)
 	{
 		// BillingMonth is returned as "2026-04-01T00:00:00" (string) or 20260401 (number).
 		if (value.ValueKind == JsonValueKind.Number)
 		{
-			return value.GetInt32() / 100 % 100;
+			var number = value.GetInt32();
+			return (number / 10000, number / 100 % 100);
 		}
 
-		return DateTime.Parse(value.GetString()!, CultureInfo.InvariantCulture).Month;
+		var date = DateTime.Parse(value.GetString()!, CultureInfo.InvariantCulture);
+		return (date.Year, date.Month);
 	}
 }
+
+internal sealed record AzureBillingData(
+	IReadOnlyList<(int Year, CloudServiceMonthlyCost Cost)> Costs,
+	IReadOnlyList<(int Year, CloudUsageLine Line)> SpeechUsages);

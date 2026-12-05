@@ -160,7 +160,10 @@ internal sealed class GenerateShadowingMaterialsHandler(
 			.Where(x => x.Input is not null)
 			.ToLookup(x => x.Input!.RoleLineId, x => x.Log);
 
-		var jobs = await audioClipService.ListClipJobsAsync(logs.Select(l => l.Id).ToList(), ct);
+		var unfinishedJobIds = logs
+			.Where(l => !l.IsFinished && !string.IsNullOrWhiteSpace(l.JobLabel))
+			.ToDictionary(l => l.Id, l => l.JobLabel!);
+		var jobs = await audioClipService.GetClipJobsAsync(unfinishedJobIds, ct);
 		var pending = 0;
 
 		foreach (var line in lines)

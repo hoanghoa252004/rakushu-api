@@ -44,6 +44,11 @@ internal sealed class CloudBillingSnapshotService(RakushuDbContext db) : ICloudB
 			.ToList();
 	}
 
+	public async Task<DateTimeOffset?> GetLastSyncedAtAsync(CancellationToken cancellationToken = default)
+		=> await db.CloudCostRecords
+			.AsNoTracking()
+			.MaxAsync(r => (DateTimeOffset?)r.SyncedAt, cancellationToken);
+
 	public async Task ReplaceAsync(
 		int year,
 		IReadOnlyCollection<int> months,

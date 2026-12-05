@@ -68,23 +68,30 @@ internal sealed class AwsVideoModerationService(
 	}
 
 	public async Task<ContentModerationResult> CheckContentAsync(
-		Guid jobLogId, string storageKey, CancellationToken ct = default)
+		Guid jobLogId, string storageKey, string? existingJobId = null, CancellationToken ct = default)
 	{
-		// ClientRequestToken makes StartContentModeration idempotent: the same job log id always maps to the same job.
-		var started = await rekognition.StartContentModerationAsync(new StartContentModerationRequest
+		// Rekognition bills every StartContentModeration call that starts a job, and the ClientRequestToken
+		// is only honored for a limited time, so reuse the stored job id and never re-start a known job.
+		var jobId = existingJobId;
+		if (string.IsNullOrWhiteSpace(jobId))
 		{
-			Video = new Amazon.Rekognition.Model.Video
+			var started = await rekognition.StartContentModerationAsync(new StartContentModerationRequest
 			{
-				S3Object = new Amazon.Rekognition.Model.S3Object
+				Video = new Amazon.Rekognition.Model.Video
 				{
-					Bucket = _settings.BucketName,
-					Name = storageKey
-				}
-			},
-			ClientRequestToken = jobLogId.ToString("N"),
-			JobTag = jobLogId.ToString("N"),
-			MinConfidence = MinModerationConfidence
-		}, ct);
+					S3Object = new Amazon.Rekognition.Model.S3Object
+					{
+						Bucket = _settings.BucketName,
+						Name = storageKey
+					}
+				},
+				ClientRequestToken = jobLogId.ToString("N"),
+				JobTag = jobLogId.ToString("N"),
+				MinConfidence = MinModerationConfidence
+			}, ct);
+
+			jobId = started.JobId;
+		}
 
 		var labels = new List<string>();
 		var responses = new List<GetContentModerationResponse>();
@@ -94,7 +101,7 @@ internal sealed class AwsVideoModerationService(
 		{
 			var response = await rekognition.GetContentModerationAsync(new GetContentModerationRequest
 			{
-				JobId = started.JobId,
+				JobId = jobId,
 				MaxResults = 1000,
 				NextToken = nextToken
 			}, ct);
@@ -102,11 +109,11 @@ internal sealed class AwsVideoModerationService(
 			var status = response.JobStatus?.Value;
 
 			if (status == "IN_PROGRESS")
-				return new ContentModerationResult(ModerationJobState.InProgress, [], null, started.JobId);
+				return new ContentModerationResult(ModerationJobState.InProgress, [], null, jobId);
 
 			if (status == "FAILED")
 				return new ContentModerationResult(
-					ModerationJobState.Failed, [], response.StatusMessage, started.JobId, JobLogSerializer.Serialize(response));
+					ModerationJobState.Failed, [], response.StatusMessage, jobId, JobLogSerializer.Serialize(response));
 
 			responses.Add(response);
 
@@ -123,7 +130,7 @@ internal sealed class AwsVideoModerationService(
 			ModerationJobState.Completed,
 			labels.Distinct().ToList(),
 			null,
-			started.JobId,
+			jobId,
 			JobLogSerializer.Serialize(responses));
 	}
 }

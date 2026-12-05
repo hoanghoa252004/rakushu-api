@@ -4,6 +4,8 @@ using Rakushu.Application.Abstractions.Infrastructure.Assessment;
 using Rakushu.Application.Abstractions.Infrastructure.JobLog;
 using Rakushu.Domain.Entities.Processing.ProcessingJobLog;
 using Rakushu.Application.Abstractions.Infrastructure.Storage;
+using Rakushu.Application.Abstractions.Infrastructure.Configuration;
+using Rakushu.Domain.Entities.Configuration.SystemConfiguration;
 using Rakushu.Domain.Common.Contract;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Shadowing.ShadowingAssessment;
@@ -19,6 +21,7 @@ internal sealed class AssessCompletedShadowingAttemptsHandler(
 	ISpeechAssessmentService speechAssessmentService,
 	IProcessingJobLogService jobLogService,
 	IStorageService storageService,
+	ISystemConfigurationProvider configurationProvider,
 	IUnitOfWork unitOfWork,
 	ILogger<AssessCompletedShadowingAttemptsHandler> logger)
 	: IRequestHandler<AssessCompletedShadowingAttemptsCommand, Result<int>>
@@ -28,6 +31,8 @@ internal sealed class AssessCompletedShadowingAttemptsHandler(
 		return await unitOfWork.ExecuteAsync(async () =>
 		{
 			var attempts = await attemptRepository.GetPendingAssessmentAsync(request.BatchSize, cancellationToken);
+			var passAccuracyScore = await configurationProvider.GetDecimalAsync(
+				SystemConfigurationKey.Operation_ShadowingPassAccuracyScore, cancellationToken);
 			var now = DateTimeOffset.UtcNow;
 			var count = 0;
 
@@ -57,7 +62,7 @@ internal sealed class AssessCompletedShadowingAttemptsHandler(
 						decimal? pitchScore = null;
 						string? pitchRawResponse = null;
 
-						if (accuracy.Score >= 50m)
+						if (accuracy.Score >= passAccuracyScore)
 						{
 							var pitch = await RunLoggedAsync(
 								ProcessingJobType.PitchAssessment,

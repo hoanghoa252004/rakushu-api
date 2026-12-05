@@ -13,27 +13,30 @@ internal sealed class CloudBillingService : ICloudBillingClient
 		_azure = azure;
 	}
 
-	public async Task<IReadOnlyList<CloudServiceMonthlyCost>> GetMonthlyCostsAsync(
-		int year,
-		IReadOnlyCollection<int> months,
+	public async Task<IReadOnlyList<CloudBillingPeriodData>> FetchAsync(
+		IReadOnlyList<CloudBillingPeriod> periods,
 		CancellationToken cancellationToken = default)
 	{
-		var awsTask = _aws.GetMonthlyCostsAsync(year, months, cancellationToken);
-		var azureTask = _azure.GetMonthlyCostsAsync(year, months, cancellationToken);
+		// One Azure query for the whole range, done once (not per period / per service).
+		var azure = await _azure.GetBillingAsync(periods, cancellationToken);
 
-		await Task.WhenAll(awsTask, azureTask);
+		var result = new List<CloudBillingPeriodData>();
+		foreach (var period in periods)
+		{
+			var awsCosts = await _aws.GetMonthlyCostsAsync(period.Year, period.Months, cancellationToken);
 
-		return [.. awsTask.Result, .. azureTask.Result];
-	}
+			var usages = new Dictionary<ExternalService, IReadOnlyList<CloudUsageLine>>();
+			foreach (var service in Enum.GetValues<ExternalService>())
+			{
+				usages[service] = service == ExternalService.AzureSpeech
+					? azure.SpeechUsages.Where(u => u.Year == period.Year && period.Months.Contains(u.Line.Month)).Select(u => u.Line).ToList()
+					: await _aws.GetServiceUsageAsync(service, period.Year, period.Months, cancellationToken);
+			}
 
-	public Task<IReadOnlyList<CloudUsageLine>> GetServiceUsageAsync(
-		ExternalService service,
-		int year,
-		IReadOnlyCollection<int> months,
-		CancellationToken cancellationToken = default)
-	{
-		return service == ExternalService.AzureSpeech
-			? _azure.GetServiceUsageAsync(year, months, cancellationToken)
-			: _aws.GetServiceUsageAsync(service, year, months, cancellationToken);
+			var azureCosts = azure.Costs.Where(c => c.Year == period.Year && period.Months.Contains(c.Cost.Month)).Select(c => c.Cost);
+			result.Add(new CloudBillingPeriodData(period.Year, period.Months, [.. awsCosts, .. azureCosts], usages));
+		}
+
+		return result;
 	}
 }

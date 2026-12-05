@@ -51,5 +51,6 @@ public enum SystemConfigurationKey
 	VnPaySettings_TimeZoneId,
 
 	// Operation
-	Operation_MaxDurationUploadInMinutes
+	Operation_MaxDurationUploadInMinutes,
+	Operation_ShadowingPassAccuracyScore
 }

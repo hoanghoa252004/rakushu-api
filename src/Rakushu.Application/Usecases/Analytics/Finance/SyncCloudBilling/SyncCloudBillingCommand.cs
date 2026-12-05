@@ -2,7 +2,9 @@ using MediatR;
 using Microsoft.Extensions.Logging;
 using Rakushu.Application.Abstractions.Infrastructure.Billing;
 using Rakushu.Application.Abstractions.Infrastructure.Clock;
+using Rakushu.Application.Common.Time;
 using Rakushu.Domain.Common.Contract;
+using Rakushu.Domain.Common.Errors;
 using Rakushu.Domain.Common.Results;
 
 namespace Rakushu.Application.Usecases.Analytics.Finance.SyncCloudBilling;
@@ -12,6 +14,17 @@ namespace Rakushu.Application.Usecases.Analytics.Finance.SyncCloudBilling;
 /// don't call the cloud providers on every request. Returns the number of synced years.
 /// </summary>
 public sealed record SyncCloudBillingCommand : IRequest<Result<int>>;
+
+public static class SyncCloudBillingErrors
+{
+	public static Error AlreadySyncedToday(DateOnly date) => Error.Validation(
+		"CloudBilling.AlreadySyncedToday",
+		$"Dữ liệu billing đã được đồng bộ trong ngày {date:dd/MM/yyyy}. Vui lòng thực hiện lại vào ngày hôm sau.");
+
+	public static Error SyncFailed(string message) => Error.Failure(
+		"CloudBilling.SyncFailed",
+		$"Không thể đồng bộ dữ liệu billing: {message}");
+}
 
 internal sealed class SyncCloudBillingHandler(
 	ICloudBillingClient billingClient,
@@ -24,44 +37,45 @@ internal sealed class SyncCloudBillingHandler(
 	public async Task<Result<int>> Handle(SyncCloudBillingCommand request, CancellationToken cancellationToken)
 	{
 		var now = clock.UtcNow;
-		var synced = 0;
+		var timeZone = AnalyticsTimeZoneHelper.ResolveTimeZone(null);
+		var today = AnalyticsTimeZoneHelper.ToLocalDate(now, timeZone);
 
-		// In January, also refresh the previous year so December gets its final figures.
-		var periods = new List<(int Year, IReadOnlyCollection<int> Months)>();
+		var lastSyncedAt = await snapshotStore.GetLastSyncedAtAsync(cancellationToken);
+		if (lastSyncedAt is not null && AnalyticsTimeZoneHelper.ToLocalDate(lastSyncedAt.Value, timeZone) == today)
+			return Result.Failure<int>(SyncCloudBillingErrors.AlreadySyncedToday(today));
+
+		// In January, also refresh December of the previous year so it gets its final figures.
+		var periods = new List<CloudBillingPeriod>();
 		if (now.Month == 1)
-			periods.Add((now.Year - 1, Enumerable.Range(1, 12).ToList()));
-		periods.Add((now.Year, Enumerable.Range(1, now.Month).ToList()));
+			periods.Add(new CloudBillingPeriod(now.Year - 1, [12]));
+		periods.Add(new CloudBillingPeriod(now.Year, Enumerable.Range(1, now.Month).ToList()));
 
-		foreach (var (year, months) in periods)
+		IReadOnlyList<CloudBillingPeriodData> data;
+		try
 		{
-			try
-			{
-				var costs = await billingClient.GetMonthlyCostsAsync(year, months, cancellationToken);
-
-				var usages = new Dictionary<ExternalService, IReadOnlyList<CloudUsageLine>>();
-				foreach (var service in Enum.GetValues<ExternalService>())
-				{
-					usages[service] = await billingClient.GetServiceUsageAsync(service, year, months, cancellationToken);
-				}
-
-				await unitOfWork.ExecuteAsync(async () =>
-				{
-					await snapshotStore.ReplaceAsync(year, months, costs, usages, now, cancellationToken);
-					return Result.Success();
-				}, cancellationToken);
-
-				synced++;
-			}
-			catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-			{
-				throw;
-			}
-			catch (Exception ex)
-			{
-				logger.LogError(ex, "Failed to sync cloud billing data for year {Year}.", year);
-			}
+			data = await billingClient.FetchAsync(periods, cancellationToken);
+		}
+		catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+		{
+			throw;
+		}
+		catch (Exception ex)
+		{
+			logger.LogError(ex, "Failed to fetch cloud billing data.");
+			return Result.Failure<int>(SyncCloudBillingErrors.SyncFailed(ex.Message));
 		}
 
-		return Result.Success(synced);
+		var saved = await unitOfWork.ExecuteAsync(async () =>
+		{
+			foreach (var period in data)
+				await snapshotStore.ReplaceAsync(period.Year, period.Months, period.Costs, period.Usages, now, cancellationToken);
+			return Result.Success();
+		}, cancellationToken);
+
+		if (saved.IsFailure)
+			return Result.Failure<int>(saved.Error);
+
+		logger.LogInformation("Synced cloud billing data for {Count} period(s).", data.Count);
+		return Result.Success(data.Count);
 	}
 }

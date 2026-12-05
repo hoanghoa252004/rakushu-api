@@ -63,7 +63,7 @@ internal sealed class ModerateVideosHandler(
 					var language = await moderationService.CheckLanguageAsync(languageLog.Id, asset.StorageKey, cancellationToken);
 					await TrackAsync(languageLog, language.State, language.JobLabel, language.RawResponse, cancellationToken);
 
-					var content = await moderationService.CheckContentAsync(contentLog.Id, asset.StorageKey, cancellationToken);
+					var content = await moderationService.CheckContentAsync(contentLog.Id, asset.StorageKey, contentLog.JobLabel, cancellationToken);
 					await TrackAsync(contentLog, content.State, content.JobLabel, content.RawResponse, cancellationToken);
 
 					var status = new VideoModerationStatus(language, content);

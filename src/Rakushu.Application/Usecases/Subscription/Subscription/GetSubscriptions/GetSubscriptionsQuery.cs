@@ -9,6 +9,8 @@ public sealed record GetSubscriptionsQuery(
 	int PageSize,
 	Guid? UserId = null,
 	Guid? PlanId = null,
-	string? Status = null
+	string? Status = null,
+	DateOnly? FromDate = null,
+	DateOnly? ToDate = null
 ) : IRequest<Result<PaginatedList<SubscriptionDto>>>;
 

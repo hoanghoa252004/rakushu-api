@@ -21,9 +21,9 @@ public interface IMediaConvertService
 		TimeSpan end,
 		CancellationToken cancellationToken);
 
-	/// <summary>Lists clip jobs (all statuses) whose user metadata jobLogId is in the given set.</summary>
-	Task<IReadOnlyList<NormalizeJobInfo>> ListClipJobsAsync(
-		IReadOnlyCollection<Guid> jobLogIds,
+	/// <summary>Gets clip jobs by MediaConvert job id (keyed by job log id), pacing the requests to avoid throttling.</summary>
+	Task<IReadOnlyList<NormalizeJobInfo>> GetClipJobsAsync(
+		IReadOnlyDictionary<Guid, string> jobIdsByLogId,
 		CancellationToken cancellationToken);
 
 	Task<string> NormalizeForSpeechAssessmentAsync(

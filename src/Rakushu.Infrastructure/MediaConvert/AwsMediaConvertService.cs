@@ -96,58 +96,65 @@ internal sealed class AwsMediaConvertService : IMediaConvertService
 		return response.Job.Id;
 	}
 
-	public async Task<IReadOnlyList<NormalizeJobInfo>> ListClipJobsAsync(
-		IReadOnlyCollection<Guid> jobLogIds,
+	public async Task<IReadOnlyList<NormalizeJobInfo>> GetClipJobsAsync(
+		IReadOnlyDictionary<Guid, string> jobIdsByLogId,
 		CancellationToken cancellationToken)
 	{
-		var wanted = jobLogIds.Select(i => i.ToString()).ToHashSet();
 		var result = new List<NormalizeJobInfo>();
-		if (wanted.Count == 0)
-			return result;
+		var first = true;
 
-		foreach (var (status, mapped) in JobStatusMap)
+		foreach (var (logId, jobId) in jobIdsByLogId)
 		{
-			string? nextToken = null;
-			for (var page = 0; page < 25; page++)
+			if (!first)
+				await Task.Delay(GetJobDelay, cancellationToken);
+			first = false;
+
+			Job job;
+			try
 			{
-				var response = await _mediaConvert.ListJobsAsync(new ListJobsRequest
-				{
-					Status = status,
-					Order = Order.DESCENDING,
-					MaxResults = 20,
-					NextToken = nextToken
-				}, cancellationToken);
-
-				foreach (var job in response.Jobs ?? [])
-				{
-					if (job.UserMetadata is null
-						|| !job.UserMetadata.TryGetValue(PurposeMetadataKey, out var purpose) || purpose != ClipPurpose
-						|| !job.UserMetadata.TryGetValue(JobLogIdMetadataKey, out var logId)
-						|| !wanted.Contains(logId))
-						continue;
-
-					result.Add(new NormalizeJobInfo(Guid.Parse(logId), mapped, job.ErrorMessage, job.Id, SerializeJob(job)));
-				}
-
-				nextToken = response.NextToken;
-				if (string.IsNullOrEmpty(nextToken))
-					break;
+				job = (await GetJobWithBackoffAsync(jobId, cancellationToken)).Job;
 			}
+			catch (NotFoundException ex)
+			{
+				result.Add(new NormalizeJobInfo(logId, NormalizeJobStatus.Failed, ex.Message, jobId, null));
+				continue;
+			}
+
+			result.Add(new NormalizeJobInfo(logId, MapStatus(job.Status), job.ErrorMessage, job.Id, SerializeJob(job)));
 		}
 
 		return result;
 	}
 
-	private const string ClipPurpose = "shadowing-clip";
+	private static readonly TimeSpan GetJobDelay = TimeSpan.FromMilliseconds(500);
 
-	private static readonly (JobStatus Status, NormalizeJobStatus Mapped)[] JobStatusMap =
-	[
-		(JobStatus.SUBMITTED, NormalizeJobStatus.InProgress),
-		(JobStatus.PROGRESSING, NormalizeJobStatus.InProgress),
-		(JobStatus.COMPLETE, NormalizeJobStatus.Complete),
-		(JobStatus.ERROR, NormalizeJobStatus.Failed),
-		(JobStatus.CANCELED, NormalizeJobStatus.Failed)
-	];
+	private async Task<GetJobResponse> GetJobWithBackoffAsync(string jobId, CancellationToken cancellationToken)
+	{
+		var delay = TimeSpan.FromSeconds(1);
+		for (var attempt = 1; ; attempt++)
+		{
+			try
+			{
+				return await _mediaConvert.GetJobAsync(new GetJobRequest { Id = jobId }, cancellationToken);
+			}
+			catch (TooManyRequestsException) when (attempt < 5)
+			{
+				await Task.Delay(delay, cancellationToken);
+				delay *= 2;
+			}
+		}
+	}
+
+	private static NormalizeJobStatus MapStatus(JobStatus? status)
+	{
+		if (status == JobStatus.COMPLETE)
+			return NormalizeJobStatus.Complete;
+		if (status == JobStatus.ERROR || status == JobStatus.CANCELED)
+			return NormalizeJobStatus.Failed;
+		return NormalizeJobStatus.InProgress;
+	}
+
+	private const string ClipPurpose = "shadowing-clip";
 
 	private CreateJobRequest BuildClipRequest(
 		string sourceKey,

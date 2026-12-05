@@ -1,5 +1,6 @@
 ﻿using MediatR;
 using Rakushu.Application.Common.Pagination;
+using Rakushu.Application.Common.Time;
 using Rakushu.Application.Usecases.Subscription.Payment.GetPaymentById;
 using Rakushu.Application.Usecases.Subscription.Plan.GetPlanById;
 using Rakushu.Domain.Common.Results;
@@ -40,6 +41,17 @@ internal sealed class GetSubscriptionsHandler : IRequestHandler<GetSubscriptions
 		if (!string.IsNullOrWhiteSpace(request.Status))
 		{
 			list = list.Where(p => p.Status.ToString().ToLower() == request.Status.ToLower());
+		}
+
+		if (request.FromDate.HasValue || request.ToDate.HasValue)
+		{
+			var timeZone = AnalyticsTimeZoneHelper.ResolveTimeZone(null);
+			list = list.Where(p =>
+			{
+				var startDate = AnalyticsTimeZoneHelper.ToLocalDate(p.StartAt, timeZone);
+				return (!request.FromDate.HasValue || startDate >= request.FromDate.Value)
+					&& (!request.ToDate.HasValue || startDate <= request.ToDate.Value);
+			});
 		}
 
 		// Calculate total count before paging

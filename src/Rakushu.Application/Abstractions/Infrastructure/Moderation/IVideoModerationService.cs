@@ -16,6 +16,7 @@ public interface IVideoModerationService
 	Task<ContentModerationResult> CheckContentAsync(
 		Guid jobLogId,
 		string storageKey,
+		string? existingJobId = null,
 		CancellationToken cancellationToken = default);
 }
 
