@@ -56,6 +56,11 @@ internal sealed class SaveSrsItemHandler : IRequestHandler<SaveSrsItemCommand, R
 					return Result.Failure<Guid>(SavedItemErrors.CannotActivateRevokedMeaning);
 				}
 
+				if (!existingItem.IsKnowledgeUnitActive)
+				{
+					return Result.Failure<Guid>(SavedItemErrors.KnowledgeUnitInactive);
+				}
+
 				existingItem.Activate();
 				_savedItemRepository.Update(existingItem);
 				return Result.Success(existingItem.Id.Value);
@@ -64,6 +69,11 @@ internal sealed class SaveSrsItemHandler : IRequestHandler<SaveSrsItemCommand, R
 			var meaning = await _knowledgeMeaningRepository.GetByIdAsync(meaningId, cancellationToken);
 			if (meaning is null || !meaning.IsActive)
 				return Result.Failure<Guid>(KnowledgeMeaningErrors.NotFound);
+
+			if (meaning.KnowledgeUnit is null || !meaning.KnowledgeUnit.IsActive)
+			{
+				return Result.Failure<Guid>(SavedItemErrors.KnowledgeUnitInactive);
+			}
 
 			var now = _systemClock.UtcNow;
 

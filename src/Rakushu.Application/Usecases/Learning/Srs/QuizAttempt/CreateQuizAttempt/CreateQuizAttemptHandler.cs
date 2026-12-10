@@ -120,6 +120,16 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 			if (items.Count == 0)
 				return Result.Failure<CreateQuizAttemptResultDto>(QuizErrors.NoQuestionsAvailable);
 
+			var inactiveItems = items
+				.Where(i => i.IsRevoked || !i.IsKnowledgeUnitActive)
+				.ToList();
+
+			if (inactiveItems.Count > 0)
+			{
+				return Result.Failure<CreateQuizAttemptResultDto>(
+					QuizErrors.InactiveKnowledgeUnits(inactiveItems.Select(i => i.Expression)));
+			}
+
 			var meaningIds = items.Select(i => i.KnowledgeMeaningId).Distinct().ToList();
 			var bankQuestions = (await _bankQuestionRepository.GetByMeaningIdsAsync(meaningIds, cancellationToken)).ToList();
 

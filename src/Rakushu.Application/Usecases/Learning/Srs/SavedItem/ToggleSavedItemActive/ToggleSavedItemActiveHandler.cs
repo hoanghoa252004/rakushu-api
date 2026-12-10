@@ -43,6 +43,11 @@ internal sealed class ToggleSavedItemActiveHandler : IRequestHandler<ToggleSaved
 				return Result.Failure(SavedItemErrors.CannotActivateRevokedMeaning);
 			}
 
+			if (request.IsActive && !item.IsKnowledgeUnitActive)
+			{
+				return Result.Failure(SavedItemErrors.KnowledgeUnitInactive);
+			}
+
 			item.ToggleActive(request.IsActive);
 			_savedItemRepository.Update(item);
 

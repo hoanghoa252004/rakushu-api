@@ -92,6 +92,7 @@ internal sealed class GetSavedItemByIdHandler : IRequestHandler<GetSavedItemById
 			item.IsActive,
 			item.SavedAt,
 			videoContextDtos,
-			item.IsRevoked));
+			item.IsRevoked,
+			item.IsKnowledgeUnitActive));
 	}
 }

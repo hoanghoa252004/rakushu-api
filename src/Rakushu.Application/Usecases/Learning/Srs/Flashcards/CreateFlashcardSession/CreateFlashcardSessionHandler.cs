@@ -96,6 +96,16 @@ internal sealed class CreateFlashcardSessionHandler : IRequestHandler<CreateFlas
 				return Result.Failure<Guid>(FlashcardSessionErrors.EmptyItems);
 			}
 
+			var inactiveItems = eligibleItems
+				.Where(item => item.IsRevoked || !item.IsKnowledgeUnitActive)
+				.ToList();
+
+			if (inactiveItems.Count > 0)
+			{
+				return Result.Failure<Guid>(
+					FlashcardSessionErrors.InactiveKnowledgeUnits(inactiveItems.Select(item => item.Expression)));
+			}
+
 			// Create Flashcard Session Aggregate
 			var sessionResult = FlashcardSession.Create(userId, now);
 			if (sessionResult.IsFailure)
