@@ -360,4 +360,48 @@ public sealed class BankQuestionRepository : BaseRepository<BankQuestion, BankQu
 			.Take(limit)
 			.ToListAsync(cancellationToken);
 	}
+
+	public async Task<int> CountUsableQuestionsByMeaningIdAsync(
+		KnowledgeMeaningId meaningId,
+		BankQuestionId? excludeQuestionId = null,
+		CancellationToken cancellationToken = default)
+	{
+		var query = _context.BankQuestions
+			.Where(bq =>
+				bq.KnowledgeMeaningId == meaningId &&
+				bq.Status == QuestionStatus.Published &&
+				bq.IsActive &&
+				bq.QuestionType.IsActive);
+
+		if (excludeQuestionId is not null)
+		{
+			query = query.Where(bq => bq.Id != excludeQuestionId);
+		}
+
+		return await query.CountAsync(cancellationToken);
+	}
+
+	public async Task<IReadOnlySet<KnowledgeMeaningId>> GetMeaningIdsWithUsableQuestionsAsync(
+		IEnumerable<KnowledgeMeaningId> meaningIds,
+		CancellationToken cancellationToken = default)
+	{
+		var idList = meaningIds.Distinct().ToList();
+		if (idList.Count == 0)
+		{
+			return new HashSet<KnowledgeMeaningId>();
+		}
+
+		var coveredIds = await _context.BankQuestions
+			.AsNoTracking()
+			.Where(bq =>
+				idList.Contains(bq.KnowledgeMeaningId) &&
+				bq.Status == QuestionStatus.Published &&
+				bq.IsActive &&
+				bq.QuestionType.IsActive)
+			.Select(bq => bq.KnowledgeMeaningId)
+			.Distinct()
+			.ToListAsync(cancellationToken);
+
+		return coveredIds.ToHashSet();
+	}
 }

@@ -87,4 +87,13 @@ public interface IBankQuestionRepository : IBaseRepository<BankQuestion, BankQue
 	Task<IReadOnlyList<KnowledgeMeaning>> GetMeaningsNeedingDraftQuestionsAsync(
 		int limit,
 		CancellationToken cancellationToken = default);
+
+	Task<int> CountUsableQuestionsByMeaningIdAsync(
+		KnowledgeMeaningId meaningId,
+		BankQuestionId? excludeQuestionId = null,
+		CancellationToken cancellationToken = default);
+
+	Task<IReadOnlySet<KnowledgeMeaningId>> GetMeaningIdsWithUsableQuestionsAsync(
+		IEnumerable<KnowledgeMeaningId> meaningIds,
+		CancellationToken cancellationToken = default);
 }
