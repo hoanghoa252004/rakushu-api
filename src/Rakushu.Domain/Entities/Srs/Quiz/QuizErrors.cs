@@ -21,4 +21,16 @@ public static class QuizErrors
 
 	public static readonly Error NoQuestionsAvailable = Error.NotFound(
 		"QUIZ.NO_QUESTIONS_AVAILABLE", "No bank questions found for the selected items.");
+
+	public static Error InactiveKnowledgeUnits(IEnumerable<string> expressions)
+	{
+		var joined = string.Join(", ", expressions
+			.Where(x => !string.IsNullOrWhiteSpace(x))
+			.Select(x => x.Trim())
+			.Distinct(StringComparer.Ordinal));
+
+		return Error.Validation(
+			"QUIZ.INACTIVE_KNOWLEDGE_UNIT",
+			$"The following vocabulary items are currently inactive and cannot be included in a quiz: {joined}. Please deselect them and try again.");
+	}
 }

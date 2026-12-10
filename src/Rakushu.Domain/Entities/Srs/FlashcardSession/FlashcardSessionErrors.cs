@@ -69,4 +69,16 @@ public static class FlashcardSessionErrors
 	public static Error ActiveSessionInProgressWithId(Guid sessionId) => Error.Conflict(
 		"FLASHCARD_SESSION.ACTIVE_SESSION_EXISTS",
 		$"You already have an active flashcard session in progress ({sessionId}). Pass discardActive=true to cancel it, or complete it before starting a new one.");
+
+	public static Error InactiveKnowledgeUnits(IEnumerable<string> expressions)
+	{
+		var joined = string.Join(", ", expressions
+			.Where(x => !string.IsNullOrWhiteSpace(x))
+			.Select(x => x.Trim())
+			.Distinct(StringComparer.Ordinal));
+
+		return Error.Validation(
+			"FLASHCARD_SESSION.INACTIVE_KNOWLEDGE_UNIT",
+			$"The following vocabulary items are currently inactive and cannot be included in a flashcard session: {joined}. Please deselect them and try again.");
+	}
 }

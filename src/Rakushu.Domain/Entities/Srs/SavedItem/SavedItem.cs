@@ -22,6 +22,8 @@ public sealed class SavedItem : AggregateRoot<SavedItemId>
 	// Automatically derived: true if the underlying meaning has been revoked/deactivated by curators
 	public bool IsRevoked => KnowledgeMeaning is not null && !KnowledgeMeaning.IsActive;
 
+	public bool IsKnowledgeUnitActive => KnowledgeMeaning?.KnowledgeUnit?.IsActive ?? true;
+
 	// NAVIGATION PROPERTIES
 	public User User { get; private set; } = null!;
 	public KnowledgeMeaning KnowledgeMeaning { get; private set; } = null!;

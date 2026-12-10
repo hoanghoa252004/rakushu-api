@@ -23,4 +23,8 @@ public static class KnowledgeUnitErrors
 
 	public static readonly Error ProficiencyLevelNotFound = Error.NotFound(
 		"KNOWLEDGE_UNIT.PROFICIENCY_LEVEL_NOT_FOUND", "The proficiency level was not found.");
+
+	public static readonly Error CannotActivateWithoutQuestions = Error.Validation(
+		"KNOWLEDGE_UNIT.CANNOT_ACTIVATE_WITHOUT_QUESTIONS",
+		"Cannot activate knowledge unit until it has at least one active meaning and every active meaning has at least one published active question.");
 }

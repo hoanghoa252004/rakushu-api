@@ -45,4 +45,8 @@ public static class BankQuestionErrors
 
 	public static readonly Error AlreadyArchived = Error.Validation(
 		"BANK_QUESTION.ALREADY_ARCHIVED", "This bank question has been archived (soft-deleted) and cannot be modified or published.");
+
+	public static readonly Error CannotDeleteLastQuestion = Error.Validation(
+		"BANK_QUESTION.CANNOT_DELETE_LAST_QUESTION",
+		"Cannot delete the last published active question of this meaning while its knowledge unit is active. Add another question or deactivate the knowledge unit first.");
 }
