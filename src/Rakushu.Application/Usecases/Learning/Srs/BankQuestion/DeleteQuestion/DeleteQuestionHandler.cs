@@ -1,5 +1,6 @@
 using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Clock;
+using Rakushu.Application.Usecases.Knowledge.KnowledgeUnit;
 using Rakushu.Domain.Common.Contract;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Srs.BankQuestion;
@@ -11,15 +12,18 @@ internal sealed class DeleteQuestionHandler : IRequestHandler<DeleteQuestionComm
 	private readonly IBankQuestionRepository _bankQuestionRepository;
 	private readonly ISystemClock _systemClock;
 	private readonly IUnitOfWork _unitOfWork;
+	private readonly IKnowledgeUnitActivationService _activationService;
 
 	public DeleteQuestionHandler(
 		IBankQuestionRepository bankQuestionRepository,
 		ISystemClock systemClock,
-		IUnitOfWork unitOfWork)
+		IUnitOfWork unitOfWork,
+		IKnowledgeUnitActivationService activationService)
 	{
 		_bankQuestionRepository = bankQuestionRepository;
 		_systemClock = systemClock;
 		_unitOfWork = unitOfWork;
+		_activationService = activationService;
 	}
 
 	public async Task<Result> Handle(
@@ -29,7 +33,7 @@ internal sealed class DeleteQuestionHandler : IRequestHandler<DeleteQuestionComm
 		return await _unitOfWork.ExecuteAsync(async () =>
 		{
 			var questionId = BankQuestionId.From(request.Id);
-			var question = await _bankQuestionRepository.GetByIdAsync(questionId, cancellationToken);
+			var question = await _bankQuestionRepository.GetByIdWithDetailsAsync(questionId, cancellationToken);
 			if (question is null)
 			{
 				return Result.Failure(BankQuestionErrors.NotFound);
@@ -39,6 +43,12 @@ internal sealed class DeleteQuestionHandler : IRequestHandler<DeleteQuestionComm
 			if (question.Status == QuestionStatus.Published && !question.IsActive)
 			{
 				return Result.Failure(BankQuestionErrors.NotFound);
+			}
+
+			var deleteGuard = await _activationService.ValidateCanDeleteQuestionAsync(question, cancellationToken);
+			if (deleteGuard.IsFailure)
+			{
+				return deleteGuard;
 			}
 
 			bool hasBeenUsed = await _bankQuestionRepository.HasBeenUsedInQuizAsync(questionId, cancellationToken);

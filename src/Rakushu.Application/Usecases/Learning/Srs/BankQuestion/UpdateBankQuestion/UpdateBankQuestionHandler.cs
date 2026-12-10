@@ -1,6 +1,7 @@
 ﻿using System.Text.Json;
 using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Clock;
+using Rakushu.Application.Usecases.Knowledge.KnowledgeUnit;
 using Rakushu.Domain.Common.Contract;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Srs.BankQuestion;
@@ -13,15 +14,18 @@ internal sealed class UpdateBankQuestionHandler : IRequestHandler<UpdateBankQues
 	private readonly IBankQuestionRepository _bankQuestionRepository;
 	private readonly ISystemClock _systemClock;
 	private readonly IUnitOfWork _unitOfWork;
+	private readonly IKnowledgeUnitActivationService _activationService;
 
 	public UpdateBankQuestionHandler(
 		IBankQuestionRepository bankQuestionRepository,
 		ISystemClock systemClock,
-		IUnitOfWork unitOfWork)
+		IUnitOfWork unitOfWork,
+		IKnowledgeUnitActivationService activationService)
 	{
 		_bankQuestionRepository = bankQuestionRepository;
 		_systemClock = systemClock;
 		_unitOfWork = unitOfWork;
+		_activationService = activationService;
 	}
 
 	public async Task<Result> Handle(
@@ -113,6 +117,10 @@ internal sealed class UpdateBankQuestionHandler : IRequestHandler<UpdateBankQues
 
 			if (question.Status == QuestionStatus.Draft)
 			{
+				bool hadUsableBefore = await _activationService.HasUsableQuestionAsync(
+					question.KnowledgeMeaningId,
+					cancellationToken);
+
 				question.UpdateAndPublish(
 					request.Question,
 					answersJson ?? question.Answers,
@@ -122,6 +130,19 @@ internal sealed class UpdateBankQuestionHandler : IRequestHandler<UpdateBankQues
 					request.MediaType,
 					request.MediaUrl,
 					request.MediaMetadata);
+
+				_bankQuestionRepository.Update(question);
+
+				if (!hadUsableBefore
+					&& (question.QuestionType?.IsActive ?? false)
+					&& question.KnowledgeMeaning?.KnowledgeUnit is not null)
+				{
+					await _activationService.TryAutoActivateForMeaningAsync(
+						question.KnowledgeMeaning.KnowledgeUnit,
+						question.KnowledgeMeaningId,
+						now,
+						cancellationToken);
+				}
 			}
 			else
 			{
@@ -134,9 +155,10 @@ internal sealed class UpdateBankQuestionHandler : IRequestHandler<UpdateBankQues
 					request.MediaType,
 					request.MediaUrl,
 					request.MediaMetadata);
+
+				_bankQuestionRepository.Update(question);
 			}
 
-			_bankQuestionRepository.Update(question);
 			return Result.Success();
 		}, cancellationToken);
 	}

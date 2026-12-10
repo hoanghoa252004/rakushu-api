@@ -1,6 +1,7 @@
 ﻿using System.Text.Json;
 using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Clock;
+using Rakushu.Application.Usecases.Knowledge.KnowledgeUnit;
 using Rakushu.Domain.Common.Contract;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Knowledge.KnowledgeMeaning;
@@ -15,17 +16,20 @@ internal sealed class CreateBankQuestionHandler : IRequestHandler<CreateBankQues
 	private readonly IKnowledgeMeaningRepository _knowledgeMeaningRepository;
 	private readonly ISystemClock _systemClock;
 	private readonly IUnitOfWork _unitOfWork;
+	private readonly IKnowledgeUnitActivationService _activationService;
 
 	public CreateBankQuestionHandler(
 		IBankQuestionRepository bankQuestionRepository,
 		IKnowledgeMeaningRepository knowledgeMeaningRepository,
 		ISystemClock systemClock,
-		IUnitOfWork unitOfWork)
+		IUnitOfWork unitOfWork,
+		IKnowledgeUnitActivationService activationService)
 	{
 		_bankQuestionRepository = bankQuestionRepository;
 		_knowledgeMeaningRepository = knowledgeMeaningRepository;
 		_systemClock = systemClock;
 		_unitOfWork = unitOfWork;
+		_activationService = activationService;
 	}
 
 	public async Task<Result<Guid>> Handle(
@@ -96,6 +100,8 @@ internal sealed class CreateBankQuestionHandler : IRequestHandler<CreateBankQues
 				answersJson = JsonSerializer.Serialize(answersPayload);
 			}
 
+			bool hadUsableBefore = await _activationService.HasUsableQuestionAsync(meaningId, cancellationToken);
+
 			var existing = await _bankQuestionRepository.FindDuplicateAsync(
 				meaningId,
 				request.QuestionTypeId,
@@ -120,6 +126,18 @@ internal sealed class CreateBankQuestionHandler : IRequestHandler<CreateBankQues
 					request.MediaType,
 					request.MediaUrl,
 					request.MediaMetadata);
+
+				if (!hadUsableBefore
+					&& existing.Status == QuestionStatus.Published
+					&& existing.IsActive
+					&& meaning.KnowledgeUnit is not null)
+				{
+					await _activationService.TryAutoActivateForMeaningAsync(
+						meaning.KnowledgeUnit,
+						meaningId,
+						reactivateNow,
+						cancellationToken);
+				}
 
 				return Result.Success(existing.Id.Value);
 			}
@@ -146,6 +164,18 @@ internal sealed class CreateBankQuestionHandler : IRequestHandler<CreateBankQues
 
 			var bankQuestion = createResult.Value;
 			_bankQuestionRepository.Add(bankQuestion);
+
+			if (!hadUsableBefore
+				&& bankQuestion.Status == QuestionStatus.Published
+				&& bankQuestion.IsActive
+				&& meaning.KnowledgeUnit is not null)
+			{
+				await _activationService.TryAutoActivateForMeaningAsync(
+					meaning.KnowledgeUnit,
+					meaningId,
+					now,
+					cancellationToken);
+			}
 
 			return Result.Success(bankQuestion.Id.Value);
 		}, cancellationToken);
