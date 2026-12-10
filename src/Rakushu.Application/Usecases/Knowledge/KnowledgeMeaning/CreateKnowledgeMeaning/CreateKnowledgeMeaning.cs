@@ -1,5 +1,7 @@
 using FluentValidation;
 using MediatR;
+using Rakushu.Application.Abstractions.Infrastructure.Clock;
+using Rakushu.Application.Usecases.Knowledge.KnowledgeUnit;
 using Rakushu.Domain.Common.Contract;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Knowledge.KnowledgeMeaning;
@@ -38,12 +40,21 @@ internal sealed class CreateKnowledgeMeaningHandler : IRequestHandler<CreateKnow
 	private readonly IKnowledgeMeaningRepository _repository;
 	private readonly IKnowledgeUnitRepository _unitRepository;
 	private readonly IUnitOfWork _unitOfWork;
+	private readonly IKnowledgeUnitActivationService _activationService;
+	private readonly ISystemClock _systemClock;
 
-	public CreateKnowledgeMeaningHandler(IKnowledgeMeaningRepository repository, IKnowledgeUnitRepository unitRepository, IUnitOfWork unitOfWork)
+	public CreateKnowledgeMeaningHandler(
+		IKnowledgeMeaningRepository repository,
+		IKnowledgeUnitRepository unitRepository,
+		IUnitOfWork unitOfWork,
+		IKnowledgeUnitActivationService activationService,
+		ISystemClock systemClock)
 	{
 		_repository = repository;
 		_unitRepository = unitRepository;
 		_unitOfWork = unitOfWork;
+		_activationService = activationService;
+		_systemClock = systemClock;
 	}
 
 	public async Task<Result<Guid>> Handle(CreateKnowledgeMeaningCommand request, CancellationToken cancellationToken)
@@ -51,8 +62,9 @@ internal sealed class CreateKnowledgeMeaningHandler : IRequestHandler<CreateKnow
 		return await _unitOfWork.ExecuteAsync(async () =>
 		{
 			var unitId = KnowledgeUnitId.From(request.KnowledgeUnitId);
+			var unit = await _unitRepository.GetByIdAsync(unitId, cancellationToken);
 
-			if (await _unitRepository.GetByIdAsync(unitId, cancellationToken) is null)
+			if (unit is null)
 				return Result.Failure<Guid>(KnowledgeMeaningErrors.UnitNotFound);
 
 			var result = Domain.Entities.Knowledge.KnowledgeMeaning.KnowledgeMeaning.Create(
@@ -66,6 +78,7 @@ internal sealed class CreateKnowledgeMeaningHandler : IRequestHandler<CreateKnow
 				return Result.Failure<Guid>(result.Error);
 
 			_repository.Add(result.Value);
+			_activationService.DeactivateIfActive(unit, _systemClock.UtcNow);
 
 			return Result.Success(result.Value.Id.Value);
 		}, cancellationToken);

@@ -44,7 +44,7 @@ internal sealed class AddLearningUnitHandler : IRequestHandler<AddLearningUnitCo
 
 			var meaning = await _meaningRepository.GetByIdAsync(
 				KnowledgeMeaningId.From(request.KnowledgeMeaningId), cancellationToken);
-			if (meaning is null || meaning.KnowledgeUnit is null || !meaning.KnowledgeUnit.IsActive)
+			if (meaning is null || !meaning.IsActive || meaning.KnowledgeUnit is null || !meaning.KnowledgeUnit.IsActive)
 				return Result.Failure<Guid>(LearningUnitErrors.KnowledgeMeaningNotFound);
 
 			var tokenCount = segment.Bunsetsus.Sum(b => b.Tokens.Count);

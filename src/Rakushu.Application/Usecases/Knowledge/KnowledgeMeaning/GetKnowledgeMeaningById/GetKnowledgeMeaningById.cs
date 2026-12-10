@@ -43,7 +43,7 @@ internal sealed class GetKnowledgeMeaningByIdHandler : IRequestHandler<GetKnowle
 	{
 		var meaning = await _repository.GetByIdAsync(KnowledgeMeaningId.From(request.KnowledgeMeaningId), cancellationToken);
 
-		if (meaning is null)
+		if (meaning is null || !meaning.IsActive)
 			return Result.Failure<KnowledgeMeaningDto>(KnowledgeMeaningErrors.NotFound);
 
 		var unit = await _unitRepository.GetByIdAsync(meaning.KnowledgeUnitId, cancellationToken);
