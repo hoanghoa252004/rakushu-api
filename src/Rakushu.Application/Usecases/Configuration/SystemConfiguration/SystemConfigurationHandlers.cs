@@ -79,9 +79,26 @@ internal sealed class UpdateSystemConfigurationHandler : IRequestHandler<UpdateS
 				return Result.Failure(SystemConfigurationErrors.NotFound);
 
 			var now = _clock.UtcNow.UtcDateTime;
-			return request.ConfigValue is not null
-				? config.UpdateValue(request.ConfigValue, now)
-				: config.ActivateVersion(request.Version!.Value, now);
+			if (request.ConfigValue is not null)
+			{
+				var updateResult = config.UpdateValue(request.ConfigValue, now);
+				if (updateResult.IsFailure)
+					return updateResult;
+			}
+			else
+			{
+				var deactivateResult = config.DeactivateForVersionSwitch(request.Version!.Value);
+				if (deactivateResult.IsFailure)
+					return deactivateResult;
+
+				await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+				var activateResult = config.ActivateVersion(request.Version.Value, now);
+				if (activateResult.IsFailure)
+					return activateResult;
+			}
+
+			return Result.Success();
 		}, cancellationToken);
 	}
 }

@@ -74,6 +74,25 @@ public sealed class SystemConfiguration : Entity<SystemConfigurationId>
 		return Result.Success();
 	}
 
+	/// <summary>
+	/// Validates the target version and deactivates all versions. Must be persisted before
+	/// <see cref="ActivateVersion"/> so the "single active version" unique index is not violated.
+	/// </summary>
+	public Result DeactivateForVersionSwitch(int version)
+	{
+		var target = _histories.FirstOrDefault(h => h.Version == version);
+		if (target is null)
+			return Result.Failure(SystemConfigurationErrors.VersionNotFound);
+
+		if (target.IsActive)
+			return Result.Failure(SystemConfigurationErrors.VersionAlreadyActive);
+
+		foreach (var history in _histories)
+			history.SetActive(false);
+
+		return Result.Success();
+	}
+
 	/// <summary>Switches the active version to an existing one.</summary>
 	public Result ActivateVersion(int version, DateTime now)
 	{
