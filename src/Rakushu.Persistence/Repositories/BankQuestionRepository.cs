@@ -367,11 +367,10 @@ public sealed class BankQuestionRepository : BaseRepository<BankQuestion, BankQu
 		CancellationToken cancellationToken = default)
 	{
 		var query = _context.BankQuestions
-			.Where(bq =>
-				bq.KnowledgeMeaningId == meaningId &&
-				bq.Status == QuestionStatus.Published &&
-				bq.IsActive &&
-				bq.QuestionType.IsActive);
+			.Where(bq => bq.KnowledgeMeaningId == meaningId
+				&& bq.Status == QuestionStatus.Published
+				&& bq.IsActive
+				&& bq.QuestionType.IsActive);
 
 		if (excludeQuestionId is not null)
 		{
@@ -393,11 +392,10 @@ public sealed class BankQuestionRepository : BaseRepository<BankQuestion, BankQu
 
 		var coveredIds = await _context.BankQuestions
 			.AsNoTracking()
-			.Where(bq =>
-				idList.Contains(bq.KnowledgeMeaningId) &&
-				bq.Status == QuestionStatus.Published &&
-				bq.IsActive &&
-				bq.QuestionType.IsActive)
+			.Where(bq => idList.Contains(bq.KnowledgeMeaningId)
+				&& bq.Status == QuestionStatus.Published
+				&& bq.IsActive
+				&& bq.QuestionType.IsActive)
 			.Select(bq => bq.KnowledgeMeaningId)
 			.Distinct()
 			.ToListAsync(cancellationToken);

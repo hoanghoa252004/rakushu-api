@@ -28,14 +28,18 @@ internal sealed class KnowledgeUnitActivationService : IKnowledgeUnitActivationS
 		var activeMeanings = meanings.Where(m => m.IsActive).ToList();
 
 		if (activeMeanings.Count == 0)
+		{
 			return Result.Failure(KnowledgeUnitErrors.CannotActivateWithoutQuestions);
+		}
 
 		var coveredIds = await _bankQuestionRepository.GetMeaningIdsWithUsableQuestionsAsync(
 			activeMeanings.Select(m => m.Id),
 			cancellationToken);
 
 		if (activeMeanings.Any(m => !coveredIds.Contains(m.Id)))
+		{
 			return Result.Failure(KnowledgeUnitErrors.CannotActivateWithoutQuestions);
+		}
 
 		return Result.Success();
 	}
@@ -57,13 +61,17 @@ internal sealed class KnowledgeUnitActivationService : IKnowledgeUnitActivationS
 		CancellationToken cancellationToken = default)
 	{
 		if (unit.IsActive)
+		{
 			return;
+		}
 
 		var meanings = await _meaningRepository.GetByKnowledgeUnitIdAsync(unit.Id, cancellationToken);
 		var activeMeanings = meanings.Where(m => m.IsActive).ToList();
 
 		if (activeMeanings.Count == 0 || !activeMeanings.Any(m => m.Id == newlySatisfiedMeaningId))
+		{
 			return;
+		}
 
 		// Only check other active meanings in DB; newlySatisfiedMeaningId may be an uncommitted EF Core insert in the active UoW.
 		var otherMeaningIds = activeMeanings
@@ -78,7 +86,9 @@ internal sealed class KnowledgeUnitActivationService : IKnowledgeUnitActivationS
 				cancellationToken);
 
 			if (otherMeaningIds.Any(id => !coveredOtherIds.Contains(id)))
+			{
 				return;
+			}
 		}
 
 		unit.Activate(now);
@@ -93,11 +103,15 @@ internal sealed class KnowledgeUnitActivationService : IKnowledgeUnitActivationS
 			&& (question.QuestionType?.IsActive ?? false);
 
 		if (!isUsable)
+		{
 			return Result.Success();
+		}
 
 		if (question.KnowledgeMeaning?.IsActive != true
 			|| question.KnowledgeMeaning.KnowledgeUnit?.IsActive != true)
+		{
 			return Result.Success();
+		}
 
 		int remaining = await _bankQuestionRepository.CountUsableQuestionsByMeaningIdAsync(
 			question.KnowledgeMeaningId,
@@ -105,7 +119,9 @@ internal sealed class KnowledgeUnitActivationService : IKnowledgeUnitActivationS
 			cancellationToken);
 
 		if (remaining == 0)
+		{
 			return Result.Failure(BankQuestionErrors.CannotDeleteLastQuestion);
+		}
 
 		return Result.Success();
 	}
@@ -113,6 +129,8 @@ internal sealed class KnowledgeUnitActivationService : IKnowledgeUnitActivationS
 	public void DeactivateIfActive(KnowledgeUnitEntity unit, DateTimeOffset now)
 	{
 		if (unit.IsActive)
+		{
 			unit.Deactivate(now);
+		}
 	}
 }
