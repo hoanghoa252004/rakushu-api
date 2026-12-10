@@ -95,7 +95,8 @@ internal sealed class KnowledgeUnitActivationService : IKnowledgeUnitActivationS
 		if (!isUsable)
 			return Result.Success();
 
-		if (question.KnowledgeMeaning?.KnowledgeUnit?.IsActive != true)
+		if (question.KnowledgeMeaning?.IsActive != true
+			|| question.KnowledgeMeaning.KnowledgeUnit?.IsActive != true)
 			return Result.Success();
 
 		int remaining = await _bankQuestionRepository.CountUsableQuestionsByMeaningIdAsync(

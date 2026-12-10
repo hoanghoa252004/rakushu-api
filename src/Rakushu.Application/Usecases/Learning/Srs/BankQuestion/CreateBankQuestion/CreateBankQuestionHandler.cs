@@ -125,7 +125,8 @@ internal sealed class CreateBankQuestionHandler : IRequestHandler<CreateBankQues
 					reactivateNow,
 					request.MediaType,
 					request.MediaUrl,
-					request.MediaMetadata);
+					request.MediaMetadata,
+					request.IsActive);
 
 				if (!hadUsableBefore
 					&& existing.Status == QuestionStatus.Published

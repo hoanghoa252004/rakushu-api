@@ -162,7 +162,8 @@ public sealed class BankQuestion : AggregateRoot<BankQuestionId>
 		DateTimeOffset now,
 		string? mediaType = null,
 		string? mediaUrl = null,
-		string? mediaMetadata = null)
+		string? mediaMetadata = null,
+		bool isActive = true)
 	{
 		Answers = string.IsNullOrWhiteSpace(answers) ? "[]" : answers.Trim();
 		CorrectAnswer = correctAnswer.Trim();
@@ -173,7 +174,7 @@ public sealed class BankQuestion : AggregateRoot<BankQuestionId>
 			MediaUrl = string.IsNullOrWhiteSpace(mediaUrl) ? null : mediaUrl.Trim();
 		if (mediaMetadata is not null)
 			MediaMetadata = string.IsNullOrWhiteSpace(mediaMetadata) ? null : mediaMetadata.Trim();
-		IsActive = true;
+		IsActive = isActive;
 		UpdatedAt = now;
 	}
 
