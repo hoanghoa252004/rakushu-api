@@ -4,6 +4,7 @@ using Rakushu.Application.Abstractions.Infrastructure.Storage;
 using Rakushu.Application.Usecases.Learning.Srs;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Identity.User;
+using Rakushu.Domain.Entities.Learning.LearnerVideoProgress;
 using Rakushu.Domain.Entities.Material.LearningUnit;
 using Rakushu.Domain.Entities.Srs.SavedItem;
 
@@ -13,17 +14,23 @@ internal sealed class GetSavedItemByIdHandler : IRequestHandler<GetSavedItemById
 {
 	private readonly ISavedItemRepository _savedItemRepository;
 	private readonly ILearningUnitRepository _learningUnitRepository;
+	private readonly ILearnerVideoProgressRepository _learnerVideoProgressRepository;
+	private readonly ILearnerListeningFilter _learnerListeningFilter;
 	private readonly IStorageService _storageService;
 	private readonly ICurrentUserContext _currentUserContext;
 
 	public GetSavedItemByIdHandler(
 		ISavedItemRepository savedItemRepository,
 		ILearningUnitRepository learningUnitRepository,
+		ILearnerVideoProgressRepository learnerVideoProgressRepository,
+		ILearnerListeningFilter learnerListeningFilter,
 		IStorageService storageService,
 		ICurrentUserContext currentUserContext)
 	{
 		_savedItemRepository = savedItemRepository;
 		_learningUnitRepository = learningUnitRepository;
+		_learnerVideoProgressRepository = learnerVideoProgressRepository;
+		_learnerListeningFilter = learnerListeningFilter;
 		_storageService = storageService;
 		_currentUserContext = currentUserContext;
 	}
@@ -41,26 +48,59 @@ internal sealed class GetSavedItemByIdHandler : IRequestHandler<GetSavedItemById
 		if (item is null || item.UserId != userId)
 			return Result.Failure<SavedItemDetailDto>(SavedItemErrors.NotFound);
 
-		var mediaContexts = await _learningUnitRepository.GetMediaContextsByMeaningIdsAsync(
-			new[] { item.KnowledgeMeaningId.Value },
-			maxVideosPerMeaning: 10,
-			cancellationToken);
-
+		var watchedByVideo = await _learnerVideoProgressRepository.GetWatchedVideoProgressMapByUserAsync(userId, cancellationToken);
 		var videoContextDtos = new List<SrsItemVideoContextDto>();
-		if (mediaContexts.TryGetValue(item.KnowledgeMeaningId.Value, out var mediaList))
+
+		if (watchedByVideo.Count > 0)
 		{
-			foreach (var media in mediaList)
+			var rawContexts = await _learningUnitRepository.GetMediaContextsByMeaningIdsAndVideoIdsAsync(
+				[item.KnowledgeMeaningId.Value],
+				watchedByVideo.Keys.ToList(),
+				cancellationToken);
+
+			var filteredContexts = new List<LearningUnitMediaContext>();
+			if (rawContexts.TryGetValue(item.KnowledgeMeaningId.Value, out var contextsForMeaning))
+			{
+				var seenSegments = new HashSet<Guid>();
+				foreach (var mc in contextsForMeaning)
+				{
+					if (!_learnerListeningFilter.HasListenedSegment(watchedByVideo, mc.VideoId, mc.StartTime, mc.EndTime))
+					{
+						continue;
+					}
+
+					var dedupKey = mc.TranscriptSegmentId ?? mc.LearningUnitId ?? Guid.Empty;
+					if (dedupKey != Guid.Empty && !seenSegments.Add(dedupKey))
+					{
+						continue;
+					}
+
+					filteredContexts.Add(mc);
+				}
+			}
+
+			var presignedUrlCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+			foreach (var media in filteredContexts)
 			{
 				string? videoUrl = null;
 				if (!string.IsNullOrWhiteSpace(media.StorageKey))
 				{
-					try
+					if (presignedUrlCache.TryGetValue(media.StorageKey, out var cachedUrl))
 					{
-						videoUrl = await _storageService.CreatePresignedReadUrlAsync(media.StorageKey, cancellationToken);
+						videoUrl = cachedUrl;
 					}
-					catch
+					else
 					{
-						videoUrl = media.SourceUrl;
+						try
+						{
+							videoUrl = await _storageService.CreatePresignedReadUrlAsync(media.StorageKey, cancellationToken);
+							presignedUrlCache[media.StorageKey] = videoUrl;
+						}
+						catch
+						{
+							videoUrl = media.SourceUrl;
+						}
 					}
 				}
 				else if (!string.IsNullOrWhiteSpace(media.SourceUrl))

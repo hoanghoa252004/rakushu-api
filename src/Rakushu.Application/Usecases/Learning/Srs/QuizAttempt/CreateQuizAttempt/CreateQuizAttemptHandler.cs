@@ -9,6 +9,7 @@ using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Identity.User;
 using Rakushu.Domain.Entities.Learning.LearnerEncounterEvent;
 using Rakushu.Domain.Entities.Material.LearningUnit;
+using Rakushu.Domain.Entities.Material.Transcript;
 using Rakushu.Domain.Entities.Srs.BankQuestion;
 using Rakushu.Domain.Entities.Srs.QuestionType;
 using Rakushu.Domain.Entities.Srs.Quiz;
@@ -36,6 +37,8 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 	private readonly IBankQuestionRepository _bankQuestionRepository;
 	private readonly ILearningUnitRepository _learningUnitRepository;
 	private readonly ILearnerEncounterEventRepository _encounterEventRepository;
+	private readonly ITranscriptRepository _transcriptRepository;
+	private readonly ILearnerListeningFilter _learnerListeningFilter;
 	private readonly IQuizRepository _quizRepository;
 	private readonly IQuizAttemptRepository _quizAttemptRepository;
 	private readonly IQuizContentGenerator _quizContentGenerator;
@@ -50,6 +53,8 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 		IBankQuestionRepository bankQuestionRepository,
 		ILearningUnitRepository learningUnitRepository,
 		ILearnerEncounterEventRepository encounterEventRepository,
+		ITranscriptRepository transcriptRepository,
+		ILearnerListeningFilter learnerListeningFilter,
 		IQuizRepository quizRepository,
 		IQuizAttemptRepository quizAttemptRepository,
 		IQuizContentGenerator quizContentGenerator,
@@ -63,6 +68,8 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 		_bankQuestionRepository = bankQuestionRepository;
 		_learningUnitRepository = learningUnitRepository;
 		_encounterEventRepository = encounterEventRepository;
+		_transcriptRepository = transcriptRepository;
+		_learnerListeningFilter = learnerListeningFilter;
 		_quizRepository = quizRepository;
 		_quizAttemptRepository = quizAttemptRepository;
 		_quizContentGenerator = quizContentGenerator;
@@ -168,6 +175,27 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 			if (usageResult.IsFailure)
 				return Result.Failure<CreateQuizAttemptResultDto>(usageResult.Error);
 
+			var mediaSegmentIds = bankQuestions
+				.Where(bq => QuestionMediaHelper.IsMediaQuestionType(bq.QuestionType?.Code))
+				.Select(bq => QuestionMediaHelper.ExtractSegmentId(bq.MediaMetadata))
+				.Where(id => id.HasValue)
+				.Select(id => id!.Value)
+				.Distinct()
+				.ToList();
+
+			var listenedSegmentIds = new HashSet<Guid>();
+			if (mediaSegmentIds.Count > 0)
+			{
+				var timings = await _transcriptRepository.GetSegmentTimingsByIdsAsync(mediaSegmentIds, cancellationToken);
+				if (timings.Count > 0)
+				{
+					listenedSegmentIds = await _learnerListeningFilter.GetListenedSegmentIdsAsync(
+						userId,
+						timings.Values.ToList(),
+						cancellationToken);
+				}
+			}
+
 			var quiz = quizResult.Value;
 			int position = 1;
 			var skippedItems = new List<SkippedItemDto>();
@@ -176,6 +204,16 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 			{
 				var matchingQuestions = bankQuestions
 					.Where(bq => bq.KnowledgeMeaningId == item.KnowledgeMeaningId)
+					.Where(bq =>
+					{
+						if (!QuestionMediaHelper.IsMediaQuestionType(bq.QuestionType?.Code))
+						{
+							return true;
+						}
+
+						var segId = QuestionMediaHelper.ExtractSegmentId(bq.MediaMetadata);
+						return segId.HasValue && listenedSegmentIds.Contains(segId.Value);
+					})
 					.ToList();
 
 				if (matchingQuestions.Count == 0)
@@ -194,8 +232,6 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 					bankQ.Question,
 					bankQ.Answers,
 					bankQ.CorrectAnswer,
-					bankQ.MediaType,
-					bankQ.MediaUrl,
 					bankQ.MediaMetadata);
 
 				if (questionResult.IsFailure)
