@@ -1,5 +1,9 @@
 namespace Rakushu.Application.Usecases.Learning.Srs.Flashcards;
 
+public sealed record CreateFlashcardSessionResultDto(
+	Guid SessionId,
+	IReadOnlyList<SkippedItemDto> SkippedItems);
+
 public sealed record FlashcardMediaContextDto(
 	Guid LearningUnitId,
 	string VideoTitle,
@@ -9,7 +13,9 @@ public sealed record FlashcardMediaContextDto(
 	string? OriginalSentence,
 	string? TranslatedSentence,
 	int? StartTokenIndex,
-	int? EndTokenIndex);
+	int? EndTokenIndex,
+	Guid? VideoId = null,
+	Guid? TranscriptSegmentId = null);
 
 public sealed record FlashcardItemDto(
 	Guid? ItemId,

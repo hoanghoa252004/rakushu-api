@@ -26,6 +26,10 @@ internal sealed class FlashcardSessionCardConfiguration : IEntityTypeConfigurati
 				value => SavedItemId.From(value))
 			.IsRequired();
 
+		builder.Property(fsc => fsc.SegmentIdsJson)
+			.HasColumnName("segment_ids")
+			.HasColumnType("jsonb");
+
 		builder.HasOne(fsc => fsc.FlashcardSession)
 			.WithMany(fs => fs.Cards)
 			.HasForeignKey(fsc => fsc.FlashcardSessionId)

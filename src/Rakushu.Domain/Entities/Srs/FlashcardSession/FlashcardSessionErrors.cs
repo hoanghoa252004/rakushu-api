@@ -81,4 +81,8 @@ public static class FlashcardSessionErrors
 			"FLASHCARD_SESSION.INACTIVE_KNOWLEDGE_UNIT",
 			$"The following vocabulary items are currently inactive and cannot be included in a flashcard session: {joined}. Please deselect them and try again.");
 	}
+
+	public static readonly Error NoListenedVideoContext = Error.Validation(
+		"FLASHCARD_SESSION.NO_LISTENED_VIDEO_CONTEXT",
+		"None of the selected vocabulary items have any watched video segments yet. Please watch a video containing these words or practice them with Quiz instead.");
 }
