@@ -49,6 +49,11 @@ public interface IQuizAttemptRepository : IBaseRepository<QuizAttempt, QuizAttem
 		UserId userId,
 		DateTimeOffset now,
 		CancellationToken cancellationToken = default);
+
+	Task<IReadOnlyDictionary<Guid, Guid>> GetLastBankQuestionIdBySavedItemAsync(
+		UserId userId,
+		IReadOnlyCollection<SavedItemId> savedItemIds,
+		CancellationToken cancellationToken = default);
 }
 
 public sealed record QuizAnswerSummary(

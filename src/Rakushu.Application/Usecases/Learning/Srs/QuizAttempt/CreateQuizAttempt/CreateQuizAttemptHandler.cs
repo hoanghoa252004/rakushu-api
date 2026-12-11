@@ -199,6 +199,10 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 			var quiz = quizResult.Value;
 			int position = 1;
 			var skippedItems = new List<SkippedItemDto>();
+			var lastBankQuestionBySavedItem = await _quizAttemptRepository.GetLastBankQuestionIdBySavedItemAsync(
+				userId,
+				ids,
+				cancellationToken) ?? new Dictionary<Guid, Guid>();
 
 			foreach (var item in orderedItems)
 			{
@@ -222,8 +226,11 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 					continue;
 				}
 
-				// Pick question adaptively based on item's SRS repetition level
-				var bankQ = SrsQuestionSelector.PickQuestionForSrsStage(item, matchingQuestions);
+				// Pick question adaptively based on item's SRS repetition level, avoiding immediate repeats
+				Guid? lastQuestionId = lastBankQuestionBySavedItem.TryGetValue(item.Id.Value, out var prevQId)
+					? prevQId
+					: null;
+				var bankQ = SrsQuestionSelector.PickQuestionForSrsStage(item, matchingQuestions, lastQuestionId);
 
 				var questionResult = Question.Create(
 					item.Id,
