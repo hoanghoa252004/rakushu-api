@@ -51,6 +51,12 @@ internal sealed class DeleteQuestionHandler : IRequestHandler<DeleteQuestionComm
 				return deleteGuard;
 			}
 
+			if (question.Status == QuestionStatus.Draft)
+			{
+				_bankQuestionRepository.Delete(question);
+				return Result.Success();
+			}
+
 			bool hasBeenUsed = await _bankQuestionRepository.HasBeenUsedInQuizAsync(questionId, cancellationToken);
 			bool hasCurationRefs = await _bankQuestionRepository.HasCurationReferencesAsync(questionId, cancellationToken);
 

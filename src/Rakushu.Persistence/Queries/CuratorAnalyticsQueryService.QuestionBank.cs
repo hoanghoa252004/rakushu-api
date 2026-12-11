@@ -25,6 +25,7 @@ internal sealed partial class CuratorAnalyticsQueryService
 		// 2. Single aggregate GROUP BY across (QuestionTypeId, Status, IsActive, MediaType).
 		var questionGroups = await _context.BankQuestions
 			.AsNoTracking()
+			.Where(q => q.KnowledgeMeaning.IsActive)
 			.GroupBy(q => new
 			{
 				q.QuestionTypeId,
@@ -92,18 +93,23 @@ internal sealed partial class CuratorAnalyticsQueryService
 			}
 		}
 
-		// 3. Period activity counts (exclude soft-deleted Published && !IsActive; AI Drafts are IsActive = false by design).
+		// 3. Period activity counts (exclude soft-deleted Published && !IsActive and inactive meanings; AI Drafts are IsActive = false by design).
 		int periodCreatedCount = await _context.BankQuestions
 			.AsNoTracking()
 			.CountAsync(
-				q => (q.Status == QuestionStatus.Draft || (q.Status == QuestionStatus.Published && q.IsActive))
+				q => q.KnowledgeMeaning.IsActive
+					&& (q.Status == QuestionStatus.Draft || (q.Status == QuestionStatus.Published && q.IsActive))
 					&& q.CreatedAt >= windowStartUtc,
 				cancellationToken);
 
 		int periodReviewedCount = await _context.BankQuestions
 			.AsNoTracking()
 			.CountAsync(
-				q => q.Status == QuestionStatus.Published && q.IsActive && q.ReviewedAt != null && q.ReviewedAt >= windowStartUtc,
+				q => q.KnowledgeMeaning.IsActive
+					&& q.Status == QuestionStatus.Published
+					&& q.IsActive
+					&& q.ReviewedAt != null
+					&& q.ReviewedAt >= windowStartUtc,
 				cancellationToken);
 
 		var typeDistribution = questionTypes.Select(qt =>
@@ -127,7 +133,7 @@ internal sealed partial class CuratorAnalyticsQueryService
 		// 4. Recent draft questions queue (max 6, newest first).
 		var recentDraftRaw = await _context.BankQuestions
 			.AsNoTracking()
-			.Where(q => q.Status == QuestionStatus.Draft)
+			.Where(q => q.Status == QuestionStatus.Draft && q.KnowledgeMeaning.IsActive)
 			.OrderByDescending(q => q.CreatedAt)
 			.Take(PriorityQueueLimit)
 			.Select(q => new

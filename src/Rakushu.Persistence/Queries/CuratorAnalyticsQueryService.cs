@@ -128,6 +128,7 @@ internal sealed partial class CuratorAnalyticsQueryService : ICuratorAnalyticsQu
 
 		var questionGroups = await _context.BankQuestions
 			.AsNoTracking()
+			.Where(q => q.KnowledgeMeaning.IsActive)
 			.GroupBy(q => new { q.Status, q.IsActive, QuestionTypeCode = q.QuestionType != null ? q.QuestionType.Code : null })
 			.Select(g => new
 			{

@@ -13,6 +13,20 @@ namespace Rakushu.Application.Usecases.Learning.Srs.BankQuestion.GenerateDraftQu
 
 internal sealed class GenerateDraftQuestionsHandler : IRequestHandler<GenerateDraftQuestionsCommand, Result<int>>
 {
+	private static readonly string[] FallbackDistractorMeanings =
+	[
+		"Điểm thắc mắc, nghi vấn",
+		"Nội dung được thảo luận",
+		"Vấn đề cần giải quyết",
+		"Lịch trình, kế hoạch dự kiến",
+		"Phương pháp thực hiện",
+		"Kết quả kiểm tra, đánh giá",
+		"Tùy trường hợp, có khi ...",
+		"Nếu có điều gì xảy ra",
+		"Nội dung được ghi chép",
+		"Khi ..., vào dịp ..."
+	];
+
 	private readonly IBankQuestionRepository _bankQuestionRepository;
 	private readonly ILearningUnitRepository _learningUnitRepository;
 	private readonly IQuizContentGenerator _quizContentGenerator;
@@ -83,10 +97,9 @@ internal sealed class GenerateDraftQuestionsHandler : IRequestHandler<GenerateDr
 		var excludeIds = meanings.Select(m => m.Id);
 		var distractorPool = await _bankQuestionRepository.GetRandomDistractorMeaningsAsync(
 			excludeIds,
-			meanings.Count * 3,
+			Math.Max(meanings.Count * 3, 12),
 			cancellationToken);
 
-		var distractorQueue = new Queue<string>(distractorPool);
 		var now = _systemClock.UtcNow;
 		int generatedCount = 0;
 
@@ -95,48 +108,25 @@ internal sealed class GenerateDraftQuestionsHandler : IRequestHandler<GenerateDr
 			foreach (var meaning in meanings)
 			{
 				if (cancellationToken.IsCancellationRequested)
+				{
 					break;
+				}
 
 				// Double check if question was added concurrently
 				bool alreadyExists = await _bankQuestionRepository.HasDraftOrPublishedQuestionAsync(meaning.Id, cancellationToken);
 				if (alreadyExists)
+				{
 					continue;
-
-				var itemDistractors = new List<string>();
-				while (itemDistractors.Count < 3 && distractorQueue.Count > 0)
-				{
-					var d = distractorQueue.Dequeue();
-					if (d != meaning.Meaning && !itemDistractors.Contains(d))
-					{
-						itemDistractors.Add(d);
-					}
 				}
 
-				var fallbackChoices = new[]
-				{
-					"Điểm thắc mắc, nghi vấn",
-					"Vấn đề cần giải quyết",
-					"Lịch trình dự kiến",
-					"Nội dung được ghi chép",
-					"Phương pháp thực hiện",
-					"Khi ..., vào dịp ..."
-				};
-
-				foreach (var fb in fallbackChoices)
-				{
-					if (itemDistractors.Count >= 3) break;
-					if (fb != meaning.Meaning && !itemDistractors.Contains(fb))
-					{
-						itemDistractors.Add(fb);
-					}
-				}
+				var itemDistractors = PickDistractors(meaning.Meaning, distractorPool);
 
 				var options = new List<(string Text, bool IsCorrect)>
 				{
 					(meaning.Meaning, true),
-					(itemDistractors.ElementAtOrDefault(0) ?? "Ý nghĩa khác A", false),
-					(itemDistractors.ElementAtOrDefault(1) ?? "Ý nghĩa khác B", false),
-					(itemDistractors.ElementAtOrDefault(2) ?? "Ý nghĩa khác C", false)
+					(itemDistractors[0], false),
+					(itemDistractors[1], false),
+					(itemDistractors[2], false)
 				};
 
 				var shuffled = options.OrderBy(_ => Random.Shared.Next()).ToList();
@@ -162,8 +152,8 @@ internal sealed class GenerateDraftQuestionsHandler : IRequestHandler<GenerateDr
 				string promptText;
 				string? explanationText;
 
-				if (llmResults.TryGetValue(meaning.Id.Value, out var gen) &&
-					!string.IsNullOrWhiteSpace(gen.Prompt))
+				if (llmResults.TryGetValue(meaning.Id.Value, out var gen)
+					&& !string.IsNullOrWhiteSpace(gen.Prompt))
 				{
 					promptText = gen.Prompt;
 					explanationText = gen.Explanation;
@@ -198,5 +188,45 @@ internal sealed class GenerateDraftQuestionsHandler : IRequestHandler<GenerateDr
 
 			return Result.Success(generatedCount);
 		}, cancellationToken);
+	}
+
+	private static List<string> PickDistractors(string targetMeaning, IReadOnlyList<string> dbPool)
+	{
+		var picked = new List<string>(3);
+		var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		if (!string.IsNullOrWhiteSpace(targetMeaning))
+		{
+			seen.Add(targetMeaning.Trim());
+		}
+
+		if (dbPool.Count > 0)
+		{
+			var candidates = dbPool
+				.Where(d => !string.IsNullOrWhiteSpace(d))
+				.Select(d => d.Trim())
+				.Where(seen.Add)
+				.OrderBy(_ => Random.Shared.Next())
+				.Take(3);
+
+			picked.AddRange(candidates);
+		}
+
+		if (picked.Count < 3)
+		{
+			foreach (var fallback in FallbackDistractorMeanings)
+			{
+				if (picked.Count >= 3)
+				{
+					break;
+				}
+
+				if (seen.Add(fallback))
+				{
+					picked.Add(fallback);
+				}
+			}
+		}
+
+		return picked;
 	}
 }

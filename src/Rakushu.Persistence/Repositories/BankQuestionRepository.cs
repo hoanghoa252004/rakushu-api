@@ -67,7 +67,8 @@ public sealed class BankQuestionRepository : BaseRepository<BankQuestion, BankQu
 			.Where(bq => idList.Contains(bq.KnowledgeMeaningId)
 				&& bq.IsActive
 				&& bq.Status == QuestionStatus.Published
-				&& bq.QuestionType.IsActive)
+				&& bq.QuestionType.IsActive
+				&& bq.KnowledgeMeaning.IsActive)
 			.ToListAsync(cancellationToken);
 	}
 
@@ -81,7 +82,17 @@ public sealed class BankQuestionRepository : BaseRepository<BankQuestion, BankQu
 			.Where(bq => bq.KnowledgeMeaningId == meaningId
 				&& bq.IsActive
 				&& bq.Status == QuestionStatus.Published
-				&& bq.QuestionType.IsActive)
+				&& bq.QuestionType.IsActive
+				&& bq.KnowledgeMeaning.IsActive)
+			.ToListAsync(cancellationToken);
+	}
+
+	public async Task<IReadOnlyList<BankQuestion>> GetAllByMeaningIdAsync(
+		KnowledgeMeaningId meaningId,
+		CancellationToken cancellationToken = default)
+	{
+		return await _context.BankQuestions
+			.Where(bq => bq.KnowledgeMeaningId == meaningId)
 			.ToListAsync(cancellationToken);
 	}
 
@@ -99,6 +110,7 @@ public sealed class BankQuestionRepository : BaseRepository<BankQuestion, BankQu
 			.Include(bq => bq.QuestionType)
 			.Include(bq => bq.KnowledgeMeaning)
 				.ThenInclude(km => km.KnowledgeUnit)
+			.Where(bq => bq.KnowledgeMeaning.IsActive)
 			.AsQueryable();
 
 		if (meaningId is not null)
@@ -162,8 +174,10 @@ public sealed class BankQuestionRepository : BaseRepository<BankQuestion, BankQu
 					.ThenInclude(ku => ku.ProficiencyLevel)
 			.AsQueryable();
 
-		// Always exclude soft-deleted (Published && !IsActive) questions from the review queue.
-		query = query.Where(bq => bq.Status == QuestionStatus.Draft || bq.IsActive);
+		// Always exclude soft-deleted (Published && !IsActive) questions and inactive meanings from the review queue.
+		query = query.Where(bq =>
+			bq.KnowledgeMeaning.IsActive
+			&& (bq.Status == QuestionStatus.Draft || bq.IsActive));
 
 		if (status.HasValue)
 		{
@@ -231,35 +245,22 @@ public sealed class BankQuestionRepository : BaseRepository<BankQuestion, BankQu
 		int count,
 		CancellationToken cancellationToken = default)
 	{
+		if (count <= 0)
+		{
+			return [];
+		}
+
 		var excludeList = excludeMeaningIds.ToList();
 
 		var meanings = await _context.KnowledgeMeanings
 			.AsNoTracking()
-			.Where(km => !excludeList.Contains(km.Id) && !string.IsNullOrWhiteSpace(km.Meaning))
+			.Where(km => km.IsActive
+				&& !excludeList.Contains(km.Id)
+				&& !string.IsNullOrWhiteSpace(km.Meaning))
 			.Select(km => km.Meaning)
 			.Distinct()
 			.Take(count * 4)
 			.ToListAsync(cancellationToken);
-
-		if (meanings.Count < count)
-		if (meanings.Count < count)
-		{
-			var defaultPool = new[]
-			{
-				"Điểm thắc mắc, nghi vấn",
-				"Nội dung được thảo luận",
-				"Vấn đề cần giải quyết",
-				"Lịch trình, kế hoạch dự kiến",
-				"Phương pháp thực hiện",
-				"Kết quả kiểm tra, đánh giá",
-				"Tùy trường hợp, có khi ...",
-				"Nếu có điều gì xảy ra",
-				"Nội dung được ghi chép",
-				"Khi ..., vào dịp ..."
-			};
-
-			meanings = meanings.Concat(defaultPool.Where(p => !meanings.Contains(p))).ToList();
-		}
 
 		return meanings.OrderBy(_ => Random.Shared.Next()).Take(count).ToList();
 	}
@@ -376,7 +377,8 @@ public sealed class BankQuestionRepository : BaseRepository<BankQuestion, BankQu
 			.Where(bq => bq.KnowledgeMeaningId == meaningId
 				&& bq.Status == QuestionStatus.Published
 				&& bq.IsActive
-				&& bq.QuestionType.IsActive);
+				&& bq.QuestionType.IsActive
+				&& bq.KnowledgeMeaning.IsActive);
 
 		if (excludeQuestionId is not null)
 		{
@@ -401,7 +403,8 @@ public sealed class BankQuestionRepository : BaseRepository<BankQuestion, BankQu
 			.Where(bq => idList.Contains(bq.KnowledgeMeaningId)
 				&& bq.Status == QuestionStatus.Published
 				&& bq.IsActive
-				&& bq.QuestionType.IsActive)
+				&& bq.QuestionType.IsActive
+				&& bq.KnowledgeMeaning.IsActive)
 			.Select(bq => bq.KnowledgeMeaningId)
 			.Distinct()
 			.ToListAsync(cancellationToken);

@@ -26,6 +26,10 @@ public interface IBankQuestionRepository : IBaseRepository<BankQuestion, BankQue
 		KnowledgeMeaningId meaningId,
 		CancellationToken cancellationToken = default);
 
+	Task<IReadOnlyList<BankQuestion>> GetAllByMeaningIdAsync(
+		KnowledgeMeaningId meaningId,
+		CancellationToken cancellationToken = default);
+
 	Task<(IReadOnlyList<BankQuestion> Items, int TotalCount)> GetQuestionsAsync(
 		KnowledgeMeaningId? meaningId = null,
 		Guid? questionTypeId = null,
