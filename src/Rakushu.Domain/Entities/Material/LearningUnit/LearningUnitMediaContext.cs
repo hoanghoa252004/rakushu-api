@@ -13,4 +13,5 @@ public sealed record LearningUnitMediaContext(
 	int StartTokenIndex,
 	int EndTokenIndex,
 	Guid? TranscriptSegmentId = null,
-	Guid? LearningUnitId = null);
+	Guid? LearningUnitId = null,
+	MatchingMethod DetectionMethod = MatchingMethod.KnowledgeMatching);

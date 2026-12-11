@@ -66,4 +66,61 @@ public sealed class LearnerVideoProgressRepository
 		_context.LearnerVideoProgresses.Remove(existing);
 		return true;
 	}
+
+	public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<double[]>>> GetWatchedIntervalsByUserAndVideosAsync(
+		UserId userId,
+		IReadOnlyCollection<VideoId> videoIds,
+		CancellationToken cancellationToken = default)
+	{
+		if (videoIds is null || videoIds.Count == 0)
+		{
+			return new Dictionary<Guid, IReadOnlyList<double[]>>();
+		}
+
+		var distinctVideoIds = videoIds.Distinct().ToList();
+		var rows = await _context.LearnerVideoProgresses
+			.AsNoTracking()
+			.Where(x => x.UserId == userId && distinctVideoIds.Contains(x.VideoId))
+			.Select(x => new
+			{
+				VideoId = x.VideoId.Value,
+				x.WatchedIntervalsJson
+			})
+			.ToListAsync(cancellationToken);
+
+		return BuildParsedIntervalsMap(rows.Select(r => (r.VideoId, r.WatchedIntervalsJson)));
+	}
+
+	public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<double[]>>> GetWatchedVideoProgressMapByUserAsync(
+		UserId userId,
+		CancellationToken cancellationToken = default)
+	{
+		var rows = await _context.LearnerVideoProgresses
+			.AsNoTracking()
+			.Where(x => x.UserId == userId)
+			.Select(x => new
+			{
+				VideoId = x.VideoId.Value,
+				x.WatchedIntervalsJson
+			})
+			.ToListAsync(cancellationToken);
+
+		return BuildParsedIntervalsMap(rows.Select(r => (r.VideoId, r.WatchedIntervalsJson)));
+	}
+
+	private static Dictionary<Guid, IReadOnlyList<double[]>> BuildParsedIntervalsMap(
+		IEnumerable<(Guid VideoId, string WatchedIntervalsJson)> rows)
+	{
+		var map = new Dictionary<Guid, IReadOnlyList<double[]>>();
+		foreach (var (videoId, rawJson) in rows)
+		{
+			var parsed = LearnerVideoProgress.ParseIntervals(rawJson);
+			if (parsed.Count > 0)
+			{
+				map[videoId] = parsed;
+			}
+		}
+
+		return map;
+	}
 }

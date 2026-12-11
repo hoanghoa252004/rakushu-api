@@ -19,4 +19,13 @@ public interface ILearnerVideoProgressRepository : IBaseRepository<LearnerVideoP
 		UserId userId,
 		VideoId videoId,
 		CancellationToken cancellationToken = default);
+
+	Task<IReadOnlyDictionary<Guid, IReadOnlyList<double[]>>> GetWatchedIntervalsByUserAndVideosAsync(
+		UserId userId,
+		IReadOnlyCollection<VideoId> videoIds,
+		CancellationToken cancellationToken = default);
+
+	Task<IReadOnlyDictionary<Guid, IReadOnlyList<double[]>>> GetWatchedVideoProgressMapByUserAsync(
+		UserId userId,
+		CancellationToken cancellationToken = default);
 }

@@ -27,6 +27,17 @@ public interface ILearningUnitRepository : IBaseRepository<LearningUnit, Learnin
 	Task<IReadOnlyList<LearningUnitMediaContext>> GetMediaContextsByMeaningIdAsync(
 		Knowledge.KnowledgeMeaning.KnowledgeMeaningId meaningId,
 		int maxCount = 10,
+		bool curatedReadyOnly = false,
+		CancellationToken cancellationToken = default);
+
+	Task<IReadOnlyDictionary<Guid, IReadOnlyList<LearningUnitMediaContext>>> GetMediaContextsByMeaningIdsAndVideoIdsAsync(
+		IReadOnlyCollection<Guid> meaningIds,
+		IReadOnlyCollection<Guid> videoIds,
+		CancellationToken cancellationToken = default);
+
+	Task<IReadOnlyDictionary<Guid, IReadOnlyList<LearningUnitMediaContext>>> GetMediaContextsByMeaningIdsAndSegmentIdsAsync(
+		IReadOnlyCollection<Guid> meaningIds,
+		IReadOnlyCollection<Guid> segmentIds,
 		CancellationToken cancellationToken = default);
 
 	Task<IReadOnlyDictionary<Guid, LearningUnitMediaContext>> GetMediaContextBySegmentIdsAsync(
