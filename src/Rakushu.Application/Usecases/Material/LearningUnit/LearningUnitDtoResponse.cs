@@ -30,7 +30,8 @@ public sealed record LearningUnitMeaningDto(
 	string Meaning,
 	string JapaneseMeaning,
 	string? Description,
-	bool IsUsed);
+	bool IsUsed,
+	bool IsActive = true);
 
 public sealed record LearningUnitSummaryDto(
 	Guid Id,
@@ -74,5 +75,5 @@ internal static class LearningUnitMapper2
 
 	internal static LearningUnitMeaningDto MapMeaning(
 		Domain.Entities.Knowledge.KnowledgeMeaning.KnowledgeMeaning m, bool isUsed) =>
-		new(m.Id.Value, m.SortOrder, m.Meaning, m.JapaneseMeaning, m.Description, isUsed);
+		new(m.Id.Value, m.SortOrder, m.Meaning, m.JapaneseMeaning, m.Description, isUsed, m.IsActive);
 }

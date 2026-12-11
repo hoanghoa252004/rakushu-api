@@ -115,7 +115,9 @@ internal sealed class RecordWatchHeartbeatHandler
 
 				var candidateUnits = overlappingSegments
 					.SelectMany(seg => seg.LearningUnits.Select(lu => (Segment: seg, Unit: lu)))
-					.Where(x => x.Unit.KnowledgeMeaning is not null && x.Unit.KnowledgeMeaning.KnowledgeUnit is not null)
+					.Where(x => x.Unit.KnowledgeMeaning is not null
+						&& x.Unit.KnowledgeMeaning.IsActive
+						&& x.Unit.KnowledgeMeaning.KnowledgeUnit is not null)
 					.GroupBy(x => x.Unit.Id)
 					.Select(g => g.First())
 					.ToList();
