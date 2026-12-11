@@ -1,4 +1,5 @@
 using Rakushu.Application.Usecases.Knowledge.KnowledgeUnit;
+using Rakushu.Application.Usecases.Learning.Srs;
 using Rakushu.Application.Usecases.Learning.Srs.Flashcards.SubmitFlashcardSession;
 using Rakushu.Application.Usecases.Learning.Srs.QuizAttempt.EvaluatePendingQuizAttempts;
 using Rakushu.Application.Usecases.Learning.Srs.QuizAttempt.SubmitQuizAttempt;
@@ -49,6 +50,8 @@ public static class ApplicationServiceCollectionExtentions
 		services.AddScoped<IQuizAttemptSrsService, QuizAttemptSrsService>();
 		services.AddScoped<IFlashcardSrsService, FlashcardSrsService>();
 		services.AddScoped<IKnowledgeUnitActivationService, KnowledgeUnitActivationService>();
+		services.AddScoped<IQuestionMediaResolver, QuestionMediaResolver>();
+		services.AddScoped<ILearnerListeningFilter, LearnerListeningFilter>();
 		services.AddScoped<Rakushu.Application.Usecases.Subscription.SubscriptionUsage.ISubscriptionUsageGuard, Rakushu.Application.Usecases.Subscription.SubscriptionUsage.SubscriptionUsageGuard>();
 
 		return services;

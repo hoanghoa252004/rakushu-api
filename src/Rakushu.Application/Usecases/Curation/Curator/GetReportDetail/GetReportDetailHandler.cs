@@ -1,6 +1,8 @@
+using System.Text.Json;
 using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Storage;
 using Rakushu.Application.Abstractions.Persistence.Queries;
+using Rakushu.Application.Usecases.Learning.Srs;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Curation.Report;
 using Rakushu.Domain.Entities.Material.LearningUnit;
@@ -19,6 +21,7 @@ internal sealed class GetReportDetailHandler : IRequestHandler<GetReportDetailQu
 	private readonly ITranscriptRepository _transcriptRepository;
 	private readonly ILearnerAnalyticsQueryService _learnerAnalyticsQueryService;
 	private readonly IStorageService _storageService;
+	private readonly IQuestionMediaResolver _questionMediaResolver;
 
 	public GetReportDetailHandler(
 		IReportRepository reportRepository,
@@ -26,7 +29,8 @@ internal sealed class GetReportDetailHandler : IRequestHandler<GetReportDetailQu
 		ILearningUnitRepository learningUnitRepository,
 		ITranscriptRepository transcriptRepository,
 		ILearnerAnalyticsQueryService learnerAnalyticsQueryService,
-		IStorageService storageService)
+		IStorageService storageService,
+		IQuestionMediaResolver questionMediaResolver)
 	{
 		_reportRepository = reportRepository;
 		_bankQuestionRepository = bankQuestionRepository;
@@ -34,6 +38,7 @@ internal sealed class GetReportDetailHandler : IRequestHandler<GetReportDetailQu
 		_transcriptRepository = transcriptRepository;
 		_learnerAnalyticsQueryService = learnerAnalyticsQueryService;
 		_storageService = storageService;
+		_questionMediaResolver = questionMediaResolver;
 	}
 
 	public async Task<Result<CuratorReportDetailDto>> Handle(
@@ -72,6 +77,30 @@ internal sealed class GetReportDetailHandler : IRequestHandler<GetReportDetailQu
 						report.TargetId,
 						resolvedSnapshot,
 						report.ResolvedAt ?? report.UpdatedAt);
+
+					if (questionContext is not null
+						&& string.IsNullOrWhiteSpace(questionContext.MediaUrl)
+						&& QuestionMediaHelper.IsMediaQuestionType(questionContext.QuestionTypeCode))
+					{
+						var resolvedSnapMedia = await _questionMediaResolver.ResolveSingleAsync(
+							new QuestionMediaResolveItem(
+								questionContext.QuestionId,
+								questionContext.QuestionTypeCode,
+								questionContext.MediaMetadata,
+								TargetWord: questionContext.TargetExpression,
+								Reading: questionContext.TargetReading),
+							cancellationToken);
+						var snapMetaJson = resolvedSnapMedia.MediaMetadata is not null
+							? JsonSerializer.Serialize(resolvedSnapMedia.MediaMetadata, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+							: questionContext.MediaMetadata;
+
+						questionContext = questionContext with
+						{
+							MediaType = resolvedSnapMedia.MediaType,
+							MediaUrl = resolvedSnapMedia.MediaUrl,
+							MediaMetadata = snapMetaJson
+						};
+					}
 				}
 				else
 				{
@@ -79,6 +108,19 @@ internal sealed class GetReportDetailHandler : IRequestHandler<GetReportDetailQu
 						BankQuestionId.From(report.TargetId), cancellationToken);
 					if (q is not null)
 					{
+						var resolvedMedia = await _questionMediaResolver.ResolveSingleAsync(
+							new QuestionMediaResolveItem(
+								q.Id.Value,
+								q.QuestionType?.Code,
+								q.MediaMetadata,
+								q.KnowledgeMeaningId.Value,
+								q.KnowledgeMeaning?.KnowledgeUnit?.Expression,
+								q.KnowledgeMeaning?.KnowledgeUnit?.Reading),
+							cancellationToken);
+						var resolvedMetaJson = resolvedMedia.MediaMetadata is not null
+							? JsonSerializer.Serialize(resolvedMedia.MediaMetadata, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+							: QuestionMediaHelper.NormalizeMediaMetadataJson(q.MediaMetadata);
+
 						questionContext = new BankQuestionContextDto(
 							q.Id.Value,
 							q.Question,
@@ -90,9 +132,9 @@ internal sealed class GetReportDetailHandler : IRequestHandler<GetReportDetailQu
 							q.KnowledgeMeaning?.KnowledgeUnit?.Reading,
 							q.KnowledgeMeaning?.Meaning,
 							q.IsActive,
-							q.MediaType,
-							q.MediaUrl,
-							q.MediaMetadata,
+							resolvedMedia.MediaType,
+							resolvedMedia.MediaUrl,
+							resolvedMetaJson,
 							q.UpdatedAt);
 					}
 				}

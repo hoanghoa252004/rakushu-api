@@ -6,6 +6,7 @@ using Rakushu.Api.Extensions;
 using Rakushu.Application.Usecases.Learning.Srs.BankQuestion;
 using Rakushu.Application.Usecases.Learning.Srs.BankQuestion.CreateBankQuestion;
 using Rakushu.Domain.Entities.Identity.Role;
+using Rakushu.Domain.Entities.Srs.BankQuestion;
 
 namespace Rakushu.Api.Endpoints.Learning.Srs.BankQuestion.CreateBankQuestion;
 
@@ -20,12 +21,16 @@ internal sealed class CreateBankQuestion : IEndpoint
 				ISender sender,
 				CancellationToken cancellationToken) =>
 			{
-				string? mediaMetadata = request.MediaMetadata switch
+				string? rawMediaMetadata = request.MediaMetadata switch
 				{
 					{ ValueKind: JsonValueKind.String } el => el.GetString(),
 					{ ValueKind: JsonValueKind.Object } el => el.GetRawText(),
 					_ => null
 				};
+
+				Guid? segmentId = request.SegmentId is { } explicitSegId && explicitSegId != Guid.Empty
+					? explicitSegId
+					: QuestionMediaHelper.ExtractSegmentId(rawMediaMetadata);
 
 				var command = new CreateBankQuestionCommand(
 					request.KnowledgeMeaningId,
@@ -35,9 +40,7 @@ internal sealed class CreateBankQuestion : IEndpoint
 					request.CorrectAnswer,
 					request.Explanation,
 					request.IsActive,
-					request.MediaType ?? "NONE",
-					request.MediaUrl,
-					mediaMetadata);
+					segmentId);
 
 				var result = await sender.Send(command, cancellationToken);
 				return result.MatchCreated("GetBankQuestionById", id => new { id });
@@ -66,6 +69,5 @@ public sealed record CreateBankQuestionRequest(
 	string CorrectAnswer,
 	string? Explanation = null,
 	bool IsActive = true,
-	string? MediaType = "NONE",
-	string? MediaUrl = null,
+	Guid? SegmentId = null,
 	JsonElement? MediaMetadata = null);

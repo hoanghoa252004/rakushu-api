@@ -10,7 +10,9 @@ public sealed record QuestionMediaMetadataDto(
 	string? Reading = null,
 	string? FullSentence = null,
 	string? ClozeSentence = null,
-	string? VietnameseSub = null);
+	string? VietnameseSub = null,
+	Guid? VideoId = null,
+	string? VideoTitle = null);
 
 public static class QuestionMediaMetadataParser
 {

@@ -4,6 +4,8 @@ using Rakushu.Application.Abstractions.Infrastructure.Clock;
 using Rakushu.Application.Usecases.Knowledge.KnowledgeUnit;
 using Rakushu.Domain.Common.Contract;
 using Rakushu.Domain.Common.Results;
+using Rakushu.Domain.Entities.Material.Transcript;
+using Rakushu.Domain.Entities.Material.Transcript.TranscriptSegment;
 using Rakushu.Domain.Entities.Srs.BankQuestion;
 using Rakushu.Domain.Entities.Srs.QuestionType;
 
@@ -12,17 +14,20 @@ namespace Rakushu.Application.Usecases.Learning.Srs.BankQuestion.UpdateBankQuest
 internal sealed class UpdateBankQuestionHandler : IRequestHandler<UpdateBankQuestionCommand, Result>
 {
 	private readonly IBankQuestionRepository _bankQuestionRepository;
+	private readonly ITranscriptRepository _transcriptRepository;
 	private readonly ISystemClock _systemClock;
 	private readonly IUnitOfWork _unitOfWork;
 	private readonly IKnowledgeUnitActivationService _activationService;
 
 	public UpdateBankQuestionHandler(
 		IBankQuestionRepository bankQuestionRepository,
+		ITranscriptRepository transcriptRepository,
 		ISystemClock systemClock,
 		IUnitOfWork unitOfWork,
 		IKnowledgeUnitActivationService activationService)
 	{
 		_bankQuestionRepository = bankQuestionRepository;
+		_transcriptRepository = transcriptRepository;
 		_systemClock = systemClock;
 		_unitOfWork = unitOfWork;
 		_activationService = activationService;
@@ -45,6 +50,26 @@ internal sealed class UpdateBankQuestionHandler : IRequestHandler<UpdateBankQues
 			if (question.Status == QuestionStatus.Published && !question.IsActive)
 			{
 				return Result.Failure(BankQuestionErrors.AlreadyArchived);
+			}
+
+			string? normalizedMediaMetadata = null;
+			if (QuestionMediaHelper.IsMediaQuestionType(question.QuestionType?.Code))
+			{
+				if (!request.SegmentId.HasValue || request.SegmentId.Value == Guid.Empty)
+				{
+					return Result.Failure(BankQuestionErrors.MediaSegmentRequired);
+				}
+
+				var segmentExists = await _transcriptRepository.SegmentExistsInPublishedCuratedVideoAsync(
+					TranscriptSegmentId.From(request.SegmentId.Value),
+					cancellationToken);
+
+				if (!segmentExists)
+				{
+					return Result.Failure(BankQuestionErrors.MediaSegmentNotFound);
+				}
+
+				normalizedMediaMetadata = QuestionMediaHelper.BuildMinimalMediaMetadataJson(request.SegmentId);
 			}
 
 			string? answersJson = null;
@@ -127,9 +152,7 @@ internal sealed class UpdateBankQuestionHandler : IRequestHandler<UpdateBankQues
 					request.CorrectAnswer,
 					request.Explanation,
 					now,
-					request.MediaType,
-					request.MediaUrl,
-					request.MediaMetadata);
+					normalizedMediaMetadata);
 
 				_bankQuestionRepository.Update(question);
 
@@ -152,9 +175,7 @@ internal sealed class UpdateBankQuestionHandler : IRequestHandler<UpdateBankQues
 					request.CorrectAnswer,
 					request.Explanation,
 					now,
-					request.MediaType,
-					request.MediaUrl,
-					request.MediaMetadata);
+					normalizedMediaMetadata);
 
 				_bankQuestionRepository.Update(question);
 			}

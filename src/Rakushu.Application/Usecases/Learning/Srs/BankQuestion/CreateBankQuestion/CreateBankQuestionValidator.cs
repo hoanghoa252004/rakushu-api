@@ -4,8 +4,6 @@ namespace Rakushu.Application.Usecases.Learning.Srs.BankQuestion.CreateBankQuest
 
 public sealed class CreateBankQuestionValidator : AbstractValidator<CreateBankQuestionCommand>
 {
-	private static readonly string[] ValidMediaTypes = ["NONE", "VIDEO", "AUDIO"];
-
 	public CreateBankQuestionValidator()
 	{
 		RuleFor(x => x.KnowledgeMeaningId)
@@ -42,9 +40,5 @@ public sealed class CreateBankQuestionValidator : AbstractValidator<CreateBankQu
 		RuleFor(x => x.CorrectAnswer)
 			.NotEmpty()
 			.WithMessage("Correct answer cannot be empty.");
-
-		RuleFor(x => x.MediaType)
-			.Must(m => string.IsNullOrWhiteSpace(m) || ValidMediaTypes.Contains(m.Trim(), StringComparer.OrdinalIgnoreCase))
-			.WithMessage("MediaType must be NONE, VIDEO, AUDIO, or IMAGE.");
 	}
 }

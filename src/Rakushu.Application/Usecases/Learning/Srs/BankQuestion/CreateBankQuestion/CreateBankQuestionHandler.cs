@@ -5,6 +5,8 @@ using Rakushu.Application.Usecases.Knowledge.KnowledgeUnit;
 using Rakushu.Domain.Common.Contract;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Knowledge.KnowledgeMeaning;
+using Rakushu.Domain.Entities.Material.Transcript;
+using Rakushu.Domain.Entities.Material.Transcript.TranscriptSegment;
 using Rakushu.Domain.Entities.Srs.BankQuestion;
 using Rakushu.Domain.Entities.Srs.QuestionType;
 
@@ -14,6 +16,7 @@ internal sealed class CreateBankQuestionHandler : IRequestHandler<CreateBankQues
 {
 	private readonly IBankQuestionRepository _bankQuestionRepository;
 	private readonly IKnowledgeMeaningRepository _knowledgeMeaningRepository;
+	private readonly ITranscriptRepository _transcriptRepository;
 	private readonly ISystemClock _systemClock;
 	private readonly IUnitOfWork _unitOfWork;
 	private readonly IKnowledgeUnitActivationService _activationService;
@@ -21,12 +24,14 @@ internal sealed class CreateBankQuestionHandler : IRequestHandler<CreateBankQues
 	public CreateBankQuestionHandler(
 		IBankQuestionRepository bankQuestionRepository,
 		IKnowledgeMeaningRepository knowledgeMeaningRepository,
+		ITranscriptRepository transcriptRepository,
 		ISystemClock systemClock,
 		IUnitOfWork unitOfWork,
 		IKnowledgeUnitActivationService activationService)
 	{
 		_bankQuestionRepository = bankQuestionRepository;
 		_knowledgeMeaningRepository = knowledgeMeaningRepository;
+		_transcriptRepository = transcriptRepository;
 		_systemClock = systemClock;
 		_unitOfWork = unitOfWork;
 		_activationService = activationService;
@@ -54,6 +59,26 @@ internal sealed class CreateBankQuestionHandler : IRequestHandler<CreateBankQues
 			if (!questionType.IsActive)
 			{
 				return Result.Failure<Guid>(BankQuestionErrors.QuestionTypeInactive);
+			}
+
+			string? normalizedMediaMetadata = null;
+			if (QuestionMediaHelper.IsMediaQuestionType(questionType.Code))
+			{
+				if (!request.SegmentId.HasValue || request.SegmentId.Value == Guid.Empty)
+				{
+					return Result.Failure<Guid>(BankQuestionErrors.MediaSegmentRequired);
+				}
+
+				var segmentExists = await _transcriptRepository.SegmentExistsInPublishedCuratedVideoAsync(
+					TranscriptSegmentId.From(request.SegmentId.Value),
+					cancellationToken);
+
+				if (!segmentExists)
+				{
+					return Result.Failure<Guid>(BankQuestionErrors.MediaSegmentNotFound);
+				}
+
+				normalizedMediaMetadata = QuestionMediaHelper.BuildMinimalMediaMetadataJson(request.SegmentId);
 			}
 
 			string answersJson = "[]";
@@ -123,9 +148,7 @@ internal sealed class CreateBankQuestionHandler : IRequestHandler<CreateBankQues
 					request.CorrectAnswer,
 					request.Explanation,
 					reactivateNow,
-					request.MediaType,
-					request.MediaUrl,
-					request.MediaMetadata,
+					normalizedMediaMetadata,
 					request.IsActive);
 
 				if (!hadUsableBefore
@@ -154,9 +177,7 @@ internal sealed class CreateBankQuestionHandler : IRequestHandler<CreateBankQues
 				now,
 				request.Explanation,
 				request.IsActive,
-				request.MediaType,
-				request.MediaUrl,
-				request.MediaMetadata);
+				normalizedMediaMetadata);
 
 			if (createResult.IsFailure)
 			{

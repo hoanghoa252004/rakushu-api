@@ -182,8 +182,6 @@ internal sealed class GenerateDraftQuestionsHandler : IRequestHandler<GenerateDr
 					correctChoiceId,
 					now,
 					explanationText,
-					mediaType: "NONE",
-					mediaUrl: null,
 					mediaMetadata: null);
 
 				if (draftResult.IsSuccess)

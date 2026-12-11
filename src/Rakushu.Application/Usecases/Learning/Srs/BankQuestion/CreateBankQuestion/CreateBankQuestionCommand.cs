@@ -11,6 +11,4 @@ public sealed record CreateBankQuestionCommand(
 	string CorrectAnswer,
 	string? Explanation = null,
 	bool IsActive = true,
-	string MediaType = "NONE",
-	string? MediaUrl = null,
-	string? MediaMetadata = null) : IRequest<Result<Guid>>;
+	Guid? SegmentId = null) : IRequest<Result<Guid>>;
