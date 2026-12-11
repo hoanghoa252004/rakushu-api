@@ -194,6 +194,8 @@ internal sealed class SavedItemRepository : BaseRepository<SavedItem, SavedItemI
 				.ThenInclude(km => km.KnowledgeUnit)
 			.Where(si => si.UserId == userId
 				&& si.IsActive
+				&& si.KnowledgeMeaning.IsActive
+				&& si.KnowledgeMeaning.KnowledgeUnit.IsActive
 				&& si.Schedule != null
 				&& si.Schedule.DueAt <= now)
 			.OrderBy(si => si.Schedule!.DueAt)
@@ -231,7 +233,10 @@ internal sealed class SavedItemRepository : BaseRepository<SavedItem, SavedItemI
 		// 1. Load active saved items for this user with schedule and latest detail
 		var activeItems = await _context.SavedItems
 			.AsNoTracking()
-			.Where(si => si.UserId == userId && si.IsActive)
+			.Where(si => si.UserId == userId
+				&& si.IsActive
+				&& si.KnowledgeMeaning.IsActive
+				&& si.KnowledgeMeaning.KnowledgeUnit.IsActive)
 			.Select(si => new
 			{
 				HasSchedule = si.Schedule != null,
@@ -439,6 +444,19 @@ internal sealed class SavedItemRepository : BaseRepository<SavedItem, SavedItemI
 	{
 		return await _context.SavedItems
 			.AnyAsync(si => si.KnowledgeMeaningId == meaningId, cancellationToken);
+	}
+
+	public async Task<bool> HasAnyWithMeaningIdsAsync(
+		IReadOnlyCollection<KnowledgeMeaningId> meaningIds,
+		CancellationToken cancellationToken = default)
+	{
+		if (meaningIds is null || meaningIds.Count == 0)
+		{
+			return false;
+		}
+
+		return await _context.SavedItems
+			.AnyAsync(si => meaningIds.Contains(si.KnowledgeMeaningId), cancellationToken);
 	}
 
 	public async Task<IReadOnlyList<SavedItem>> GetByUserAndMeaningsWithScheduleAsync(

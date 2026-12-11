@@ -47,4 +47,8 @@ public interface ILearningUnitRepository : IBaseRepository<LearningUnit, Learnin
 	Task<(LearningUnit? Unit, IReadOnlyList<LearningUnit> SegmentUnits)> GetCurationContextByIdAsync(
 		LearningUnitId id,
 		CancellationToken cancellationToken = default);
+
+	Task<bool> HasAnyWithMeaningIdsAsync(
+		IReadOnlyCollection<Knowledge.KnowledgeMeaning.KnowledgeMeaningId> meaningIds,
+		CancellationToken cancellationToken = default);
 }

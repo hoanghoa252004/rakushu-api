@@ -40,7 +40,8 @@ public sealed class LearningUnitRepository : BaseRepository<LearningUnit, Learni
 	{
 		var query = _context.LearningUnits
 			//.AsNoTracking()
-			.Where(l => l.TranscriptSegment.Transcript.VideoId == videoId);
+			.Where(l => l.TranscriptSegment.Transcript.VideoId == videoId
+				&& l.KnowledgeMeaning.IsActive);
 
 		if (knowledgeType.HasValue)
 			query = query.Where(l => l.KnowledgeMeaning.KnowledgeUnit.KnowledgeType == knowledgeType.Value);
@@ -445,5 +446,18 @@ public sealed class LearningUnitRepository : BaseRepository<LearningUnit, Learni
 			.ToListAsync(cancellationToken);
 
 		return (unit, segmentUnits);
+	}
+
+	public async Task<bool> HasAnyWithMeaningIdsAsync(
+		IReadOnlyCollection<KnowledgeMeaningId> meaningIds,
+		CancellationToken cancellationToken = default)
+	{
+		if (meaningIds is null || meaningIds.Count == 0)
+		{
+			return false;
+		}
+
+		return await _context.LearningUnits
+			.AnyAsync(lu => meaningIds.Contains(lu.KnowledgeMeaningId), cancellationToken);
 	}
 }

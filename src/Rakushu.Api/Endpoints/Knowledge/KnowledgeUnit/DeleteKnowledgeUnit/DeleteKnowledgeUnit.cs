@@ -34,6 +34,7 @@ internal sealed class DeleteKnowledgeUnit : IEndpoint
 			// 4. Response
 			.Produces(StatusCodes.Status200OK)
 			.ProducesProblem(StatusCodes.Status404NotFound)
+			.ProducesProblem(StatusCodes.Status409Conflict)
 			.ProducesProblem(StatusCodes.Status500InternalServerError);
 	}
 }
