@@ -49,4 +49,10 @@ public static class BankQuestionErrors
 	public static readonly Error CannotDeleteLastQuestion = Error.Validation(
 		"BANK_QUESTION.CANNOT_DELETE_LAST_QUESTION",
 		"Cannot delete the last published active question of this meaning while its knowledge unit is active. Add another question or deactivate the knowledge unit first.");
+
+	public static readonly Error MediaSegmentRequired = Error.Validation(
+		"BANK_QUESTION.MEDIA_SEGMENT_REQUIRED", "Media questions (VIDEO_CLOZE, AUDIO_DICTATION) require a valid transcript segment ID.");
+
+	public static readonly Error MediaSegmentNotFound = Error.NotFound(
+		"BANK_QUESTION.MEDIA_SEGMENT_NOT_FOUND", "The specified transcript segment was not found or does not belong to a published curated video.");
 }

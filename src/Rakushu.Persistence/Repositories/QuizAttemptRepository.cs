@@ -25,6 +25,8 @@ public sealed class QuizAttemptRepository : BaseRepository<QuizAttempt, QuizAtte
 			.Include(qa => qa.Quiz)
 				.ThenInclude(q => q.Questions)
 					.ThenInclude(qn => qn.SavedItem)
+						.ThenInclude(si => si.KnowledgeMeaning)
+							.ThenInclude(km => km.KnowledgeUnit)
 			.SingleOrDefaultAsync(qa => qa.Id == id, cancellationToken);
 	}
 
@@ -218,6 +220,8 @@ public sealed class QuizAttemptRepository : BaseRepository<QuizAttempt, QuizAtte
 			.Include(qa => qa.Quiz)
 				.ThenInclude(q => q.Questions)
 					.ThenInclude(qn => qn.SavedItem)
+						.ThenInclude(si => si.KnowledgeMeaning)
+							.ThenInclude(km => km.KnowledgeUnit)
 			.Where(a => a.Status == QuizAttemptStatus.InProgress && a.ExpiresAt < now)
 			.OrderBy(a => a.ExpiresAt)
 			.Take(maxCount)

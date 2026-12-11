@@ -56,15 +56,6 @@ internal sealed class BankQuestionConfiguration : IEntityTypeConfiguration<BankQ
 
 		builder.Property(bq => bq.Explanation);
 
-		builder.Property(bq => bq.MediaType)
-			.HasColumnName("media_type")
-			.HasMaxLength(20)
-			.IsRequired()
-			.HasDefaultValue("NONE");
-
-		builder.Property(bq => bq.MediaUrl)
-			.HasColumnName("media_url");
-
 		builder.Property(bq => bq.MediaMetadata)
 			.HasColumnName("media_metadata")
 			.HasColumnType("jsonb");

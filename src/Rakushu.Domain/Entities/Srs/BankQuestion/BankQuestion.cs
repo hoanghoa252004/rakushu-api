@@ -17,8 +17,6 @@ public sealed class BankQuestion : AggregateRoot<BankQuestionId>
 	public QuestionStatus Status { get; private set; } = QuestionStatus.Published;
 	public QuestionSourceType SourceType { get; private set; } = QuestionSourceType.Curator;
 	public DateTimeOffset? ReviewedAt { get; private set; }
-	public string MediaType { get; private set; } = "NONE";
-	public string? MediaUrl { get; private set; }
 	public string? MediaMetadata { get; private set; }
 
 	public DateTimeOffset CreatedAt { get; private set; }
@@ -40,8 +38,6 @@ public sealed class BankQuestion : AggregateRoot<BankQuestionId>
 		DateTimeOffset now,
 		string? explanation = null,
 		bool isActive = true,
-		string mediaType = "NONE",
-		string? mediaUrl = null,
 		string? mediaMetadata = null)
 	{
 		var validation = Validate(knowledgeMeaningId, questionTypeId, question, correctAnswer);
@@ -60,9 +56,7 @@ public sealed class BankQuestion : AggregateRoot<BankQuestionId>
 			Status = QuestionStatus.Published,
 			SourceType = QuestionSourceType.Curator,
 			ReviewedAt = now,
-			MediaType = string.IsNullOrWhiteSpace(mediaType) ? "NONE" : mediaType.Trim().ToUpperInvariant(),
-			MediaUrl = string.IsNullOrWhiteSpace(mediaUrl) ? null : mediaUrl.Trim(),
-			MediaMetadata = string.IsNullOrWhiteSpace(mediaMetadata) ? null : mediaMetadata.Trim(),
+			MediaMetadata = QuestionMediaHelper.NormalizeMediaMetadataJson(mediaMetadata),
 			CreatedAt = now,
 			UpdatedAt = now
 		});
@@ -76,8 +70,6 @@ public sealed class BankQuestion : AggregateRoot<BankQuestionId>
 		string correctAnswer,
 		DateTimeOffset now,
 		string? explanation = null,
-		string mediaType = "NONE",
-		string? mediaUrl = null,
 		string? mediaMetadata = null)
 	{
 		var validation = Validate(knowledgeMeaningId, questionTypeId, question, correctAnswer);
@@ -96,9 +88,7 @@ public sealed class BankQuestion : AggregateRoot<BankQuestionId>
 			Status = QuestionStatus.Draft,
 			SourceType = QuestionSourceType.Ai,
 			ReviewedAt = null,
-			MediaType = string.IsNullOrWhiteSpace(mediaType) ? "NONE" : mediaType.Trim().ToUpperInvariant(),
-			MediaUrl = string.IsNullOrWhiteSpace(mediaUrl) ? null : mediaUrl.Trim(),
-			MediaMetadata = string.IsNullOrWhiteSpace(mediaMetadata) ? null : mediaMetadata.Trim(),
+			MediaMetadata = QuestionMediaHelper.NormalizeMediaMetadataJson(mediaMetadata),
 			CreatedAt = now,
 			UpdatedAt = now
 		});
@@ -118,11 +108,9 @@ public sealed class BankQuestion : AggregateRoot<BankQuestionId>
 		string correctAnswer,
 		string? explanation,
 		DateTimeOffset now,
-		string? mediaType = null,
-		string? mediaUrl = null,
 		string? mediaMetadata = null)
 	{
-		Update(question, answers, correctAnswer, explanation, now, mediaType, mediaUrl, mediaMetadata);
+		Update(question, answers, correctAnswer, explanation, now, mediaMetadata);
 		Publish(now);
 	}
 
@@ -132,20 +120,13 @@ public sealed class BankQuestion : AggregateRoot<BankQuestionId>
 		string correctAnswer,
 		string? explanation,
 		DateTimeOffset now,
-		string? mediaType = null,
-		string? mediaUrl = null,
 		string? mediaMetadata = null)
 	{
 		Question = question.Trim();
 		Answers = string.IsNullOrWhiteSpace(answers) ? "[]" : answers.Trim();
 		CorrectAnswer = correctAnswer.Trim();
 		Explanation = string.IsNullOrWhiteSpace(explanation) ? null : explanation.Trim();
-		if (mediaType is not null)
-			MediaType = string.IsNullOrWhiteSpace(mediaType) ? "NONE" : mediaType.Trim().ToUpperInvariant();
-		if (mediaUrl is not null)
-			MediaUrl = string.IsNullOrWhiteSpace(mediaUrl) ? null : mediaUrl.Trim();
-		if (mediaMetadata is not null)
-			MediaMetadata = string.IsNullOrWhiteSpace(mediaMetadata) ? null : mediaMetadata.Trim();
+		MediaMetadata = QuestionMediaHelper.NormalizeMediaMetadataJson(mediaMetadata);
 		UpdatedAt = now;
 	}
 
@@ -160,20 +141,13 @@ public sealed class BankQuestion : AggregateRoot<BankQuestionId>
 		string correctAnswer,
 		string? explanation,
 		DateTimeOffset now,
-		string? mediaType = null,
-		string? mediaUrl = null,
 		string? mediaMetadata = null,
 		bool isActive = true)
 	{
 		Answers = string.IsNullOrWhiteSpace(answers) ? "[]" : answers.Trim();
 		CorrectAnswer = correctAnswer.Trim();
 		Explanation = string.IsNullOrWhiteSpace(explanation) ? null : explanation.Trim();
-		if (mediaType is not null)
-			MediaType = string.IsNullOrWhiteSpace(mediaType) ? "NONE" : mediaType.Trim().ToUpperInvariant();
-		if (mediaUrl is not null)
-			MediaUrl = string.IsNullOrWhiteSpace(mediaUrl) ? null : mediaUrl.Trim();
-		if (mediaMetadata is not null)
-			MediaMetadata = string.IsNullOrWhiteSpace(mediaMetadata) ? null : mediaMetadata.Trim();
+		MediaMetadata = QuestionMediaHelper.NormalizeMediaMetadataJson(mediaMetadata);
 		IsActive = isActive;
 		UpdatedAt = now;
 	}

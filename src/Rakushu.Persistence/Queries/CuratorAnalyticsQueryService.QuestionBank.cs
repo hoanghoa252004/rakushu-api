@@ -28,16 +28,16 @@ internal sealed partial class CuratorAnalyticsQueryService
 			.GroupBy(q => new
 			{
 				q.QuestionTypeId,
+				QuestionTypeCode = q.QuestionType != null ? q.QuestionType.Code : null,
 				q.Status,
-				q.IsActive,
-				q.MediaType
+				q.IsActive
 			})
 			.Select(g => new
 			{
 				g.Key.QuestionTypeId,
+				g.Key.QuestionTypeCode,
 				g.Key.Status,
 				g.Key.IsActive,
-				g.Key.MediaType,
 				Count = g.Count()
 			})
 			.ToListAsync(cancellationToken);
@@ -74,7 +74,7 @@ internal sealed partial class CuratorAnalyticsQueryService
 				publishedByType[typeId] = publishedByType.GetValueOrDefault(typeId) + group.Count;
 			}
 
-			var mediaType = (group.MediaType ?? "NONE").Trim().ToUpperInvariant();
+			var mediaType = Rakushu.Domain.Entities.Srs.BankQuestion.QuestionMediaHelper.ResolveMediaType(group.QuestionTypeCode);
 			switch (mediaType)
 			{
 				case "AUDIO":
@@ -144,7 +144,6 @@ internal sealed partial class CuratorAnalyticsQueryService
 					&& q.KnowledgeMeaning.KnowledgeUnit.ProficiencyLevel != null
 					? q.KnowledgeMeaning.KnowledgeUnit.ProficiencyLevel.Code
 					: null,
-				q.MediaType,
 				q.CreatedAt
 			})
 			.ToListAsync(cancellationToken);
@@ -155,7 +154,7 @@ internal sealed partial class CuratorAnalyticsQueryService
 			q.QuestionTypeName,
 			TruncateText(q.Question, 140),
 			q.KnowledgeUnitExpression,
-			string.IsNullOrWhiteSpace(q.MediaType) ? "NONE" : q.MediaType.Trim().ToUpperInvariant(),
+			Rakushu.Domain.Entities.Srs.BankQuestion.QuestionMediaHelper.ResolveMediaType(q.QuestionTypeCode),
 			q.CreatedAt,
 			string.IsNullOrWhiteSpace(q.JlptLevel) ? null : q.JlptLevel.Trim().ToUpperInvariant())).ToList();
 

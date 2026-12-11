@@ -193,8 +193,14 @@ public sealed class BankQuestionRepository : BaseRepository<BankQuestion, BankQu
 
 		if (!string.IsNullOrWhiteSpace(mediaType) && !string.Equals(mediaType.Trim(), "ALL", StringComparison.OrdinalIgnoreCase))
 		{
-			string normalizedMedia = mediaType.Trim();
-			query = query.Where(bq => EF.Functions.ILike(bq.MediaType, normalizedMedia));
+			string normalizedMedia = mediaType.Trim().ToUpperInvariant();
+			query = normalizedMedia switch
+			{
+				"VIDEO" => query.Where(bq => bq.QuestionType != null && EF.Functions.ILike(bq.QuestionType.Code, QuestionMediaHelper.VideoClozeCode)),
+				"AUDIO" => query.Where(bq => bq.QuestionType != null && EF.Functions.ILike(bq.QuestionType.Code, QuestionMediaHelper.AudioDictationCode)),
+				"NONE" => query.Where(bq => bq.QuestionType == null || (!EF.Functions.ILike(bq.QuestionType.Code, QuestionMediaHelper.VideoClozeCode) && !EF.Functions.ILike(bq.QuestionType.Code, QuestionMediaHelper.AudioDictationCode))),
+				_ => query.Where(_ => false)
+			};
 		}
 
 		if (!string.IsNullOrWhiteSpace(search))

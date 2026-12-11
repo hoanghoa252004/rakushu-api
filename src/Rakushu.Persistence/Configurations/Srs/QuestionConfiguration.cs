@@ -66,15 +66,6 @@ internal sealed class QuestionConfiguration : IEntityTypeConfiguration<Question>
 			.HasMaxLength(500)
 			.IsRequired();
 
-		builder.Property(qn => qn.MediaType)
-			.HasColumnName("media_type")
-			.HasMaxLength(20)
-			.IsRequired()
-			.HasDefaultValue("NONE");
-
-		builder.Property(qn => qn.MediaUrl)
-			.HasColumnName("media_url");
-
 		builder.Property(qn => qn.MediaMetadata)
 			.HasColumnName("media_metadata")
 			.HasColumnType("jsonb");
