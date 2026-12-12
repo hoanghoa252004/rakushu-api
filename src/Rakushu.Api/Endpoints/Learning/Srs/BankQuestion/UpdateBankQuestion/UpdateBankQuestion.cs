@@ -6,6 +6,7 @@ using Rakushu.Api.Extensions;
 using Rakushu.Application.Usecases.Learning.Srs.BankQuestion;
 using Rakushu.Application.Usecases.Learning.Srs.BankQuestion.UpdateBankQuestion;
 using Rakushu.Domain.Entities.Identity.Role;
+using Rakushu.Domain.Entities.Srs.BankQuestion;
 
 namespace Rakushu.Api.Endpoints.Learning.Srs.BankQuestion.UpdateBankQuestion;
 
@@ -21,12 +22,16 @@ internal sealed class UpdateBankQuestion : IEndpoint
 				ISender sender,
 				CancellationToken cancellationToken) =>
 			{
-				string? mediaMetadata = request.MediaMetadata switch
+				string? rawMediaMetadata = request.MediaMetadata switch
 				{
 					{ ValueKind: JsonValueKind.String } el => el.GetString(),
 					{ ValueKind: JsonValueKind.Object } el => el.GetRawText(),
 					_ => null
 				};
+
+				Guid? segmentId = request.SegmentId is { } explicitSegId && explicitSegId != Guid.Empty
+					? explicitSegId
+					: QuestionMediaHelper.ExtractSegmentId(rawMediaMetadata);
 
 				var command = new UpdateBankQuestionCommand(
 					id,
@@ -34,9 +39,7 @@ internal sealed class UpdateBankQuestion : IEndpoint
 					request.Answers,
 					request.CorrectAnswer,
 					request.Explanation,
-					request.MediaType,
-					request.MediaUrl,
-					mediaMetadata);
+					segmentId);
 
 				var result = await sender.Send(command, cancellationToken);
 				return result.MatchNoContent();
@@ -44,7 +47,7 @@ internal sealed class UpdateBankQuestion : IEndpoint
 			// 2. Description
 			.WithName("UpdateBankQuestion")
 			.WithSummary("Curator")
-			.WithDescription("Updates the question content, answer options, correct answer, explanation, or difficulty level of a bank question.")
+			.WithDescription("Updates the question content, answer options, correct answer, explanation, or media segment of a bank question.")
 			// 3. Authentication & Authorization
 			.RequireAuthorization(policy => policy.RequireRole(RoleCodes.LinguisticCurator))
 			// 4. Response
@@ -62,6 +65,5 @@ public sealed record UpdateBankQuestionRequest(
 	IReadOnlyList<QuestionAnswerDto>? Answers,
 	string CorrectAnswer,
 	string? Explanation = null,
-	string? MediaType = null,
-	string? MediaUrl = null,
+	Guid? SegmentId = null,
 	JsonElement? MediaMetadata = null);

@@ -1,7 +1,6 @@
 using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Authentication;
 using Rakushu.Application.Abstractions.Infrastructure.Clock;
-using Rakushu.Application.Abstractions.Infrastructure.Storage;
 using Rakushu.Application.Usecases.Learning.Srs.QuizAttempt.SubmitQuizAttempt;
 using Rakushu.Domain.Common.Contract;
 using Rakushu.Domain.Common.Errors;
@@ -19,7 +18,7 @@ internal sealed class GetQuizAttemptHandler : IRequestHandler<GetQuizAttemptQuer
 	private readonly ISystemClock _systemClock;
 	private readonly IQuizAttemptSrsService _quizAttemptSrsService;
 	private readonly IUnitOfWork _unitOfWork;
-	private readonly IStorageService _storageService;
+	private readonly IQuestionMediaResolver _questionMediaResolver;
 
 	public GetQuizAttemptHandler(
 		IQuizAttemptRepository quizAttemptRepository,
@@ -27,14 +26,14 @@ internal sealed class GetQuizAttemptHandler : IRequestHandler<GetQuizAttemptQuer
 		ISystemClock systemClock,
 		IQuizAttemptSrsService quizAttemptSrsService,
 		IUnitOfWork unitOfWork,
-		IStorageService storageService)
+		IQuestionMediaResolver questionMediaResolver)
 	{
 		_quizAttemptRepository = quizAttemptRepository;
 		_currentUserContext = currentUserContext;
 		_systemClock = systemClock;
 		_quizAttemptSrsService = quizAttemptSrsService;
 		_unitOfWork = unitOfWork;
-		_storageService = storageService;
+		_questionMediaResolver = questionMediaResolver;
 	}
 
 	public async Task<Result<QuizAttemptDetailDto>> Handle(
@@ -67,10 +66,20 @@ internal sealed class GetQuizAttemptHandler : IRequestHandler<GetQuizAttemptQuer
 		bool isFinished = attempt.Status == QuizAttemptStatus.Completed || attempt.Status == QuizAttemptStatus.Expired || attempt.Status == QuizAttemptStatus.Canceled;
 
 		var answeredItemsMap = attempt.Items.ToDictionary(i => i.QuestionId);
-		var questionDtos = new List<QuizQuestionDto>(attempt.Quiz.Questions.Count);
-		var presignedUrlCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+		var orderedQuestions = attempt.Quiz.Questions.OrderBy(q => q.Sequence).ToList();
+		var resolvedMediaMap = await _questionMediaResolver.ResolveBatchAsync(
+			orderedQuestions.Select(q => new QuestionMediaResolveItem(
+				q.Id.Value,
+				q.QuestionType?.Code,
+				q.MediaMetadata,
+				q.SavedItem?.KnowledgeMeaningId.Value,
+				q.SavedItem?.KnowledgeMeaning?.KnowledgeUnit?.Expression,
+				q.SavedItem?.KnowledgeMeaning?.KnowledgeUnit?.Reading)).ToList(),
+			cancellationToken);
 
-		foreach (var question in attempt.Quiz.Questions.OrderBy(q => q.Sequence))
+		var questionDtos = new List<QuizQuestionDto>(orderedQuestions.Count);
+
+		foreach (var question in orderedQuestions)
 		{
 			answeredItemsMap.TryGetValue(question.Id, out var item);
 
@@ -79,32 +88,10 @@ internal sealed class GetQuizAttemptHandler : IRequestHandler<GetQuizAttemptQuer
 
 			IReadOnlyList<QuizOptionDto> choices = isTyping ? [] : QuizOptionParser.Parse(question.Answers);
 
-			string? resolvedMediaUrl = question.MediaUrl;
-			if (!string.IsNullOrWhiteSpace(resolvedMediaUrl) &&
-			    !resolvedMediaUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
-			    !resolvedMediaUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-			{
-				if (presignedUrlCache.TryGetValue(resolvedMediaUrl, out var cachedUrl))
-				{
-					resolvedMediaUrl = cachedUrl;
-				}
-				else
-				{
-					try
-					{
-						var signed = await _storageService.CreatePresignedReadUrlAsync(resolvedMediaUrl, cancellationToken);
-						presignedUrlCache[resolvedMediaUrl] = signed;
-						resolvedMediaUrl = signed;
-					}
-					catch
-					{
-						// Fallback to raw key
-					}
-				}
-			}
-
-			var rawMetadata = QuestionMediaMetadataParser.Parse(question.MediaMetadata);
-			var mediaMetadataDto = isFinished ? rawMetadata : QuestionMediaMetadataParser.SanitizeForActiveQuiz(rawMetadata);
+			var resolvedMedia = resolvedMediaMap[question.Id.Value];
+			var mediaMetadataDto = isFinished
+				? resolvedMedia.MediaMetadata
+				: QuestionMediaMetadataParser.SanitizeForActiveQuiz(resolvedMedia.MediaMetadata);
 
 			bool? isItemCorrect = item?.IsCorrect;
 			int timeSpentMs = item?.TimeSpentMs ?? 0;
@@ -133,8 +120,8 @@ internal sealed class GetQuizAttemptHandler : IRequestHandler<GetQuizAttemptQuer
 				Quality: quality,
 				Feedback: isFinished ? item?.Feedback : null,
 				Explanation: isFinished ? question.BankQuestion?.Explanation : null,
-				MediaType: question.MediaType,
-				MediaUrl: resolvedMediaUrl,
+				MediaType: resolvedMedia.MediaType,
+				MediaUrl: resolvedMedia.MediaUrl,
 				MediaMetadata: mediaMetadataDto,
 				BankQuestionId: question.BankQuestionId?.Value,
 				AnswerMode: question.QuestionType?.AnswerMode,

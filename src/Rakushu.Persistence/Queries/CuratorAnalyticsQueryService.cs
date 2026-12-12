@@ -128,12 +128,13 @@ internal sealed partial class CuratorAnalyticsQueryService : ICuratorAnalyticsQu
 
 		var questionGroups = await _context.BankQuestions
 			.AsNoTracking()
-			.GroupBy(q => new { q.Status, q.IsActive, q.MediaType })
+			.Where(q => q.KnowledgeMeaning.IsActive)
+			.GroupBy(q => new { q.Status, q.IsActive, QuestionTypeCode = q.QuestionType != null ? q.QuestionType.Code : null })
 			.Select(g => new
 			{
 				g.Key.Status,
 				g.Key.IsActive,
-				g.Key.MediaType,
+				g.Key.QuestionTypeCode,
 				Count = g.Count()
 			})
 			.ToListAsync(cancellationToken);
@@ -163,7 +164,7 @@ internal sealed partial class CuratorAnalyticsQueryService : ICuratorAnalyticsQu
 				publishedCount += group.Count;
 			}
 
-			var mediaType = (group.MediaType ?? "NONE").Trim().ToUpperInvariant();
+			var mediaType = Rakushu.Domain.Entities.Srs.BankQuestion.QuestionMediaHelper.ResolveMediaType(group.QuestionTypeCode);
 			switch (mediaType)
 			{
 				case "AUDIO":

@@ -2853,18 +2853,6 @@ namespace Rakushu.Persistence.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("media_metadata");
 
-                    b.Property<string>("MediaType")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasDefaultValue("NONE")
-                        .HasColumnName("media_type");
-
-                    b.Property<string>("MediaUrl")
-                        .HasColumnType("text")
-                        .HasColumnName("media_url");
-
                     b.Property<string>("Question")
                         .IsRequired()
                         .HasColumnType("text")
@@ -2965,6 +2953,10 @@ namespace Rakushu.Persistence.Migrations
                     b.Property<Guid>("SavedItemId")
                         .HasColumnType("uuid")
                         .HasColumnName("saved_item_id");
+
+                    b.Property<string>("SegmentIdsJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("segment_ids");
 
                     b.HasKey("FlashcardSessionId", "SavedItemId")
                         .HasName("pk_flashcard_session_cards");
@@ -3104,18 +3096,6 @@ namespace Rakushu.Persistence.Migrations
                     b.Property<string>("MediaMetadata")
                         .HasColumnType("jsonb")
                         .HasColumnName("media_metadata");
-
-                    b.Property<string>("MediaType")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasDefaultValue("NONE")
-                        .HasColumnName("media_type");
-
-                    b.Property<string>("MediaUrl")
-                        .HasColumnType("text")
-                        .HasColumnName("media_url");
 
                     b.Property<string>("QuestionText")
                         .IsRequired()

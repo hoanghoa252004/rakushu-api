@@ -26,6 +26,10 @@ public interface IBankQuestionRepository : IBaseRepository<BankQuestion, BankQue
 		KnowledgeMeaningId meaningId,
 		CancellationToken cancellationToken = default);
 
+	Task<IReadOnlyList<BankQuestion>> GetAllByMeaningIdAsync(
+		KnowledgeMeaningId meaningId,
+		CancellationToken cancellationToken = default);
+
 	Task<(IReadOnlyList<BankQuestion> Items, int TotalCount)> GetQuestionsAsync(
 		KnowledgeMeaningId? meaningId = null,
 		Guid? questionTypeId = null,
@@ -45,11 +49,6 @@ public interface IBankQuestionRepository : IBaseRepository<BankQuestion, BankQue
 		string? search = null,
 		int page = 1,
 		int pageSize = 20,
-		CancellationToken cancellationToken = default);
-
-	Task<IReadOnlyList<string>> GetRandomDistractorMeaningsAsync(
-		IEnumerable<KnowledgeMeaningId> excludeMeaningIds,
-		int count,
 		CancellationToken cancellationToken = default);
 
 	Task<bool> HasBeenUsedInQuizAsync(
@@ -73,18 +72,12 @@ public interface IBankQuestionRepository : IBaseRepository<BankQuestion, BankQue
 		string questionText,
 		CancellationToken cancellationToken = default);
 
-	Task<bool> HasDraftOrPublishedQuestionAsync(
+	Task<int> CountUsableQuestionsByMeaningIdAsync(
 		KnowledgeMeaningId meaningId,
+		BankQuestionId? excludeQuestionId = null,
 		CancellationToken cancellationToken = default);
 
-	Task<QuestionTypeId?> GetQuestionTypeIdByCodeAsync(
-		string code,
-		CancellationToken cancellationToken = default);
-
-	Task<QuestionTypeId> GetDefaultQuestionTypeIdAsync(
-		CancellationToken cancellationToken = default);
-
-	Task<IReadOnlyList<KnowledgeMeaning>> GetMeaningsNeedingDraftQuestionsAsync(
-		int limit,
+	Task<IReadOnlySet<KnowledgeMeaningId>> GetMeaningIdsWithUsableQuestionsAsync(
+		IEnumerable<KnowledgeMeaningId> meaningIds,
 		CancellationToken cancellationToken = default);
 }

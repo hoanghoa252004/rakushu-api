@@ -56,6 +56,10 @@ public interface ISavedItemRepository : IBaseRepository<SavedItem, SavedItemId>
 		KnowledgeMeaningId meaningId,
 		CancellationToken cancellationToken = default);
 
+	Task<bool> HasAnyWithMeaningIdsAsync(
+		IReadOnlyCollection<KnowledgeMeaningId> meaningIds,
+		CancellationToken cancellationToken = default);
+
 	Task<IReadOnlyList<SavedItem>> GetByUserAndMeaningsWithScheduleAsync(
 		UserId userId,
 		IReadOnlyCollection<KnowledgeMeaningId> meaningIds,

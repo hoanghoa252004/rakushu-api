@@ -151,7 +151,8 @@ internal sealed class GetSrsItemsHandler : IRequestHandler<GetSrsItemsQuery, Res
 				jlptLevel,
 				knowledgeType,
 				status,
-				isMastered);
+				isMastered,
+				si.IsKnowledgeUnitActive);
 		}).ToList();
 
 		return Result.Success(PaginatedList<SavedItemSummaryDto>.Create(

@@ -67,15 +67,18 @@ internal sealed class GetLearningTranscriptHandler : IRequestHandler<GetLearning
 					Sequence: x.Subtitle.Sequence,
 					LanguageCode: x.Subtitle.LanguageCode.ToString(),
 					Text: x.Subtitle.Text),
-				LearningUnits: x.LearningUnits.Select(lu => new LearningUnitBasicDto(
-					Id: lu.Id.Value,
-					StartIndex: lu.StartTokenIndex,
-					EndIndex: lu.EndTokenIndex,
-					Collection: lu.KnowledgeMeaning.KnowledgeUnit.KnowledgeCollection.Name,
-					Type: lu.KnowledgeMeaning.KnowledgeUnit.KnowledgeType.ToString(),
-					Expression: lu.KnowledgeMeaning.KnowledgeUnit.Expression,
-					Meaning: lu.KnowledgeMeaning.Meaning
-				)).ToList()))
+				LearningUnits: x.LearningUnits
+					.Where(lu => lu.KnowledgeMeaning.IsActive)
+					.Select(lu => new LearningUnitBasicDto(
+						Id: lu.Id.Value,
+						StartIndex: lu.StartTokenIndex,
+						EndIndex: lu.EndTokenIndex,
+						Collection: lu.KnowledgeMeaning.KnowledgeUnit.KnowledgeCollection.Name,
+						Type: lu.KnowledgeMeaning.KnowledgeUnit.KnowledgeType.ToString(),
+						Expression: lu.KnowledgeMeaning.KnowledgeUnit.Expression,
+						Meaning: lu.KnowledgeMeaning.Meaning,
+						IsKnowledgeUnitActive: lu.KnowledgeMeaning.KnowledgeUnit.IsActive
+					)).ToList()))
 			.ToList();
 
 		var paginatedSegments = PaginatedList<TranscriptSegmentBasicDto>.Create(

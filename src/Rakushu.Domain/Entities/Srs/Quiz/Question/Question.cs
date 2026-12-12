@@ -15,8 +15,6 @@ public sealed class Question : Entity<QuestionId>
 	public string QuestionText { get; private set; } = null!;
 	public string Answers { get; private set; } = "[]";
 	public string CorrectAnswer { get; private set; } = null!;
-	public string MediaType { get; private set; } = "NONE";
-	public string? MediaUrl { get; private set; }
 	public string? MediaMetadata { get; private set; }
 
 	// NAVIGATION PROPERTIES
@@ -35,8 +33,6 @@ public sealed class Question : Entity<QuestionId>
 		string questionText,
 		string answers,
 		string correctAnswer,
-		string mediaType = "NONE",
-		string? mediaUrl = null,
 		string? mediaMetadata = null)
 	{
 		var validation = Validate(savedItemId, bankQuestionId, sequence, questionText, correctAnswer);
@@ -51,9 +47,7 @@ public sealed class Question : Entity<QuestionId>
 			QuestionText = questionText.Trim(),
 			Answers = string.IsNullOrWhiteSpace(answers) ? "[]" : answers.Trim(),
 			CorrectAnswer = correctAnswer.Trim(),
-			MediaType = string.IsNullOrWhiteSpace(mediaType) ? "NONE" : mediaType.Trim().ToUpperInvariant(),
-			MediaUrl = string.IsNullOrWhiteSpace(mediaUrl) ? null : mediaUrl.Trim(),
-			MediaMetadata = string.IsNullOrWhiteSpace(mediaMetadata) ? null : mediaMetadata.Trim()
+			MediaMetadata = Rakushu.Domain.Entities.Srs.BankQuestion.QuestionMediaHelper.NormalizeMediaMetadataJson(mediaMetadata)
 		});
 	}
 

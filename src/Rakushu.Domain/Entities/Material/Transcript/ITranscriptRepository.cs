@@ -25,4 +25,16 @@ public interface ITranscriptRepository : IBaseRepository<Transcript, TranscriptI
 		TimeSpan rangeStart,
 		TimeSpan rangeEnd,
 		CancellationToken cancellationToken = default);
+
+	Task<bool> SegmentExistsInPublishedCuratedVideoAsync(
+		TranscriptSegmentId segmentId,
+		CancellationToken cancellationToken = default);
+
+	Task<IReadOnlyDictionary<Guid, TranscriptSegmentMediaInfo>> GetSegmentsWithMediaByIdsAsync(
+		IReadOnlyCollection<Guid> segmentIds,
+		CancellationToken cancellationToken = default);
+
+	Task<IReadOnlyDictionary<Guid, TranscriptSegmentTimingInfo>> GetSegmentTimingsByIdsAsync(
+		IReadOnlyCollection<Guid> segmentIds,
+		CancellationToken cancellationToken = default);
 }

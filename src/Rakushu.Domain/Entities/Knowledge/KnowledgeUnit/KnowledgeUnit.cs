@@ -106,6 +106,18 @@ public sealed class KnowledgeUnit : AggregateRoot<KnowledgeUnitId>
 		return Result.Success();
 	}
 
+	public void Activate(DateTimeOffset now)
+	{
+		IsActive = true;
+		UpdatedAt = now;
+	}
+
+	public void Deactivate(DateTimeOffset now)
+	{
+		IsActive = false;
+		UpdatedAt = now;
+	}
+
 	private static Result Validate(string expression, string reading)
 	{
 		if (string.IsNullOrWhiteSpace(expression) || expression.Length > 100)

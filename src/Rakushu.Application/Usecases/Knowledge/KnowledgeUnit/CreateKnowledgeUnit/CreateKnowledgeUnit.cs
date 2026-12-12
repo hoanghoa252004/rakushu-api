@@ -64,6 +64,9 @@ internal sealed class CreateKnowledgeUnitHandler : IRequestHandler<CreateKnowled
 
 	public async Task<Result<Guid>> Handle(CreateKnowledgeUnitCommand request, CancellationToken cancellationToken)
 	{
+		if (request.IsActive)
+			return Result.Failure<Guid>(KnowledgeUnitErrors.CannotActivateWithoutQuestions);
+
 		return await _unitOfWork.ExecuteAsync(async () =>
 		{
 			var collectionId = KnowledgeCollectionId.From(request.KnowledgeCollectionId);

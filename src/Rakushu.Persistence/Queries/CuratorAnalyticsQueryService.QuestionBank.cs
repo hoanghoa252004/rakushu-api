@@ -25,19 +25,20 @@ internal sealed partial class CuratorAnalyticsQueryService
 		// 2. Single aggregate GROUP BY across (QuestionTypeId, Status, IsActive, MediaType).
 		var questionGroups = await _context.BankQuestions
 			.AsNoTracking()
+			.Where(q => q.KnowledgeMeaning.IsActive)
 			.GroupBy(q => new
 			{
 				q.QuestionTypeId,
+				QuestionTypeCode = q.QuestionType != null ? q.QuestionType.Code : null,
 				q.Status,
-				q.IsActive,
-				q.MediaType
+				q.IsActive
 			})
 			.Select(g => new
 			{
 				g.Key.QuestionTypeId,
+				g.Key.QuestionTypeCode,
 				g.Key.Status,
 				g.Key.IsActive,
-				g.Key.MediaType,
 				Count = g.Count()
 			})
 			.ToListAsync(cancellationToken);
@@ -74,7 +75,7 @@ internal sealed partial class CuratorAnalyticsQueryService
 				publishedByType[typeId] = publishedByType.GetValueOrDefault(typeId) + group.Count;
 			}
 
-			var mediaType = (group.MediaType ?? "NONE").Trim().ToUpperInvariant();
+			var mediaType = Rakushu.Domain.Entities.Srs.BankQuestion.QuestionMediaHelper.ResolveMediaType(group.QuestionTypeCode);
 			switch (mediaType)
 			{
 				case "AUDIO":
@@ -92,18 +93,23 @@ internal sealed partial class CuratorAnalyticsQueryService
 			}
 		}
 
-		// 3. Period activity counts (exclude soft-deleted Published && !IsActive; AI Drafts are IsActive = false by design).
+		// 3. Period activity counts (exclude soft-deleted Published && !IsActive and inactive meanings; AI Drafts are IsActive = false by design).
 		int periodCreatedCount = await _context.BankQuestions
 			.AsNoTracking()
 			.CountAsync(
-				q => (q.Status == QuestionStatus.Draft || (q.Status == QuestionStatus.Published && q.IsActive))
+				q => q.KnowledgeMeaning.IsActive
+					&& (q.Status == QuestionStatus.Draft || (q.Status == QuestionStatus.Published && q.IsActive))
 					&& q.CreatedAt >= windowStartUtc,
 				cancellationToken);
 
 		int periodReviewedCount = await _context.BankQuestions
 			.AsNoTracking()
 			.CountAsync(
-				q => q.Status == QuestionStatus.Published && q.IsActive && q.ReviewedAt != null && q.ReviewedAt >= windowStartUtc,
+				q => q.KnowledgeMeaning.IsActive
+					&& q.Status == QuestionStatus.Published
+					&& q.IsActive
+					&& q.ReviewedAt != null
+					&& q.ReviewedAt >= windowStartUtc,
 				cancellationToken);
 
 		var typeDistribution = questionTypes.Select(qt =>
@@ -127,7 +133,7 @@ internal sealed partial class CuratorAnalyticsQueryService
 		// 4. Recent draft questions queue (max 6, newest first).
 		var recentDraftRaw = await _context.BankQuestions
 			.AsNoTracking()
-			.Where(q => q.Status == QuestionStatus.Draft)
+			.Where(q => q.Status == QuestionStatus.Draft && q.KnowledgeMeaning.IsActive)
 			.OrderByDescending(q => q.CreatedAt)
 			.Take(PriorityQueueLimit)
 			.Select(q => new
@@ -144,7 +150,6 @@ internal sealed partial class CuratorAnalyticsQueryService
 					&& q.KnowledgeMeaning.KnowledgeUnit.ProficiencyLevel != null
 					? q.KnowledgeMeaning.KnowledgeUnit.ProficiencyLevel.Code
 					: null,
-				q.MediaType,
 				q.CreatedAt
 			})
 			.ToListAsync(cancellationToken);
@@ -155,7 +160,7 @@ internal sealed partial class CuratorAnalyticsQueryService
 			q.QuestionTypeName,
 			TruncateText(q.Question, 140),
 			q.KnowledgeUnitExpression,
-			string.IsNullOrWhiteSpace(q.MediaType) ? "NONE" : q.MediaType.Trim().ToUpperInvariant(),
+			Rakushu.Domain.Entities.Srs.BankQuestion.QuestionMediaHelper.ResolveMediaType(q.QuestionTypeCode),
 			q.CreatedAt,
 			string.IsNullOrWhiteSpace(q.JlptLevel) ? null : q.JlptLevel.Trim().ToUpperInvariant())).ToList();
 

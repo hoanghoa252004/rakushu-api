@@ -22,6 +22,7 @@ internal sealed class GetLearningUnitByIdHandler(ILearningUnitRepository reposit
 
 		var knowledgeUnit = unit.KnowledgeMeaning.KnowledgeUnit;
 		var meanings = knowledgeUnit.Meanings
+			.Where(m => m.IsActive || m.Id == unit.KnowledgeMeaningId)
 			.OrderBy(m => m.SortOrder)
 			.Select(m => LearningUnitMapper2.MapMeaning(m, m.Id == unit.KnowledgeMeaningId))
 			.ToList();

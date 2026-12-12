@@ -33,10 +33,11 @@ internal sealed class GetMeaningMediaContextsHandler : IRequestHandler<GetMeanin
 			return Result.Failure<IReadOnlyList<MeaningMediaContextDto>>(KnowledgeMeaningErrors.NotFound);
 		}
 
-		int maxCount = Math.Clamp(request.MaxCount, 1, 50);
+		int maxCount = Math.Clamp(request.MaxCount, 1, 200);
 		var mediaContexts = await _learningUnitRepository.GetMediaContextsByMeaningIdAsync(
 			meaningId,
 			maxCount,
+			curatedReadyOnly: true,
 			cancellationToken);
 
 		if (mediaContexts.Count == 0)
@@ -76,7 +77,10 @@ internal sealed class GetMeaningMediaContextsHandler : IRequestHandler<GetMeanin
 			}
 
 			string clozeSentence = mc.OriginalSentence;
-			if (mc.StartTokenIndex >= 0 && mc.EndTokenIndex > mc.StartTokenIndex && mc.EndTokenIndex <= mc.OriginalSentence.Length)
+			if (mc.DetectionMethod == Rakushu.Domain.Entities.Material.LearningUnit.MatchingMethod.KnowledgeMatching
+				&& mc.StartTokenIndex >= 0
+				&& mc.EndTokenIndex > mc.StartTokenIndex
+				&& mc.EndTokenIndex <= mc.OriginalSentence.Length)
 			{
 				clozeSentence = string.Concat(
 					mc.OriginalSentence.AsSpan(0, mc.StartTokenIndex),

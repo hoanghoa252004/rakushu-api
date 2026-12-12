@@ -49,7 +49,7 @@ internal sealed class GetBankQuestionReviewQueueHandler
 			bq.IsActive,
 			bq.Status,
 			bq.SourceType,
-			string.IsNullOrWhiteSpace(bq.MediaType) ? "NONE" : bq.MediaType.Trim().ToUpperInvariant(),
+			Rakushu.Domain.Entities.Srs.BankQuestion.QuestionMediaHelper.ResolveMediaType(bq.QuestionType?.Code),
 			bq.CreatedAt)).ToList();
 
 		var response = new BankQuestionReviewQueueResponseDto(

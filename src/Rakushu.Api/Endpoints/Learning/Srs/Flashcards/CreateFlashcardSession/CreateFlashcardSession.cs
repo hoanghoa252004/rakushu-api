@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Rakushu.Api.Common;
 using Rakushu.Api.Extensions;
+using Rakushu.Application.Usecases.Learning.Srs.Flashcards;
 using Rakushu.Application.Usecases.Learning.Srs.Flashcards.CreateFlashcardSession;
 using Rakushu.Domain.Entities.Identity.Role;
 
@@ -23,13 +24,13 @@ internal sealed class CreateFlashcardSession : IEndpoint
 				var command = new CreateFlashcardSessionCommand(dto.ItemIds, dto.DiscardActive);
 
 				var result = await sender.Send(command, cancellationToken);
-				return result.MatchCreated("GetFlashcardSession", sessionId => new { sessionId });
+				return result.MatchCreated("GetFlashcardSession", r => new { sessionId = r.SessionId });
 			})
 			.WithName("CreateFlashcardSession")
 			.WithSummary("Learner")
 			.WithDescription("Initializes a new flashcard review session for user-selected vocabulary items.")
 			.RequireAuthorization(policy => policy.RequireRole(RoleCodes.Learner))
-			.Produces(StatusCodes.Status201Created)
+			.Produces<CreateFlashcardSessionResultDto>(StatusCodes.Status201Created)
 			.ProducesValidationProblem(StatusCodes.Status400BadRequest)
 			.ProducesProblem(StatusCodes.Status401Unauthorized)
 			.ProducesProblem(StatusCodes.Status403Forbidden)

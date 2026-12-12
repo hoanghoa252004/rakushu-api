@@ -1,6 +1,5 @@
 using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Authentication;
-using Rakushu.Application.Abstractions.Infrastructure.Storage;
 using Rakushu.Application.Usecases.Learning.Srs;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Identity.User;
@@ -13,16 +12,16 @@ internal sealed class GetQuizAttemptResultHandler : IRequestHandler<GetQuizAttem
 {
 	private readonly IQuizAttemptRepository _quizAttemptRepository;
 	private readonly ICurrentUserContext _currentUserContext;
-	private readonly IStorageService _storageService;
+	private readonly IQuestionMediaResolver _questionMediaResolver;
 
 	public GetQuizAttemptResultHandler(
 		IQuizAttemptRepository quizAttemptRepository,
 		ICurrentUserContext currentUserContext,
-		IStorageService storageService)
+		IQuestionMediaResolver questionMediaResolver)
 	{
 		_quizAttemptRepository = quizAttemptRepository;
 		_currentUserContext = currentUserContext;
-		_storageService = storageService;
+		_questionMediaResolver = questionMediaResolver;
 	}
 
 	public async Task<Result<QuizAttemptResultDto>> Handle(
@@ -42,13 +41,23 @@ internal sealed class GetQuizAttemptResultHandler : IRequestHandler<GetQuizAttem
 			return Result.Failure<QuizAttemptResultDto>(QuizAttemptErrors.NotCompleted);
 
 		var questionsDict = attempt.Quiz.Questions.ToDictionary(q => q.Id);
-		var answerResults = new List<QuizAnswerResultDto>(attempt.Items.Count);
-		var presignedUrlCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
 		var orderedItems = attempt.Items
 			.Select(i => new { Item = i, Question = questionsDict.GetValueOrDefault(i.QuestionId) })
 			.Where(x => x.Question is not null)
-			.OrderBy(x => x.Question!.Sequence);
+			.OrderBy(x => x.Question!.Sequence)
+			.ToList();
+
+		var resolvedMediaMap = await _questionMediaResolver.ResolveBatchAsync(
+			orderedItems.Select(x => new QuestionMediaResolveItem(
+				x.Question!.Id.Value,
+				x.Question.QuestionType?.Code,
+				x.Question.MediaMetadata,
+				x.Question.SavedItem?.KnowledgeMeaningId.Value,
+				x.Question.SavedItem?.KnowledgeMeaning?.KnowledgeUnit?.Expression,
+				x.Question.SavedItem?.KnowledgeMeaning?.KnowledgeUnit?.Reading)).ToList(),
+			cancellationToken);
+
+		var answerResults = new List<QuizAnswerResultDto>(orderedItems.Count);
 
 		foreach (var entry in orderedItems)
 		{
@@ -68,31 +77,7 @@ internal sealed class GetQuizAttemptResultHandler : IRequestHandler<GetQuizAttem
 
 			IReadOnlyList<QuizOptionDto> choices = isTyping ? [] : QuizOptionParser.Parse(question.Answers);
 
-			string? resolvedMediaUrl = question.MediaUrl;
-			if (!string.IsNullOrWhiteSpace(resolvedMediaUrl) &&
-			    !resolvedMediaUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
-			    !resolvedMediaUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-			{
-				if (presignedUrlCache.TryGetValue(resolvedMediaUrl, out var cachedUrl))
-				{
-					resolvedMediaUrl = cachedUrl;
-				}
-				else
-				{
-					try
-					{
-						var signed = await _storageService.CreatePresignedReadUrlAsync(resolvedMediaUrl, cancellationToken);
-						presignedUrlCache[resolvedMediaUrl] = signed;
-						resolvedMediaUrl = signed;
-					}
-					catch
-					{
-						// Fallback to raw key
-					}
-				}
-			}
-
-			var mediaMetadataDto = QuestionMediaMetadataParser.Parse(question.MediaMetadata);
+			var resolvedMedia = resolvedMediaMap[question.Id.Value];
 
 			answerResults.Add(new QuizAnswerResultDto(
 				ItemId: question.Id.Value,
@@ -108,9 +93,9 @@ internal sealed class GetQuizAttemptResultHandler : IRequestHandler<GetQuizAttem
 				Feedback: item.Feedback,
 				Explanation: question.BankQuestion?.Explanation,
 				QuestionType: typeCode ?? "PENDING_CURATION",
-				MediaType: question.MediaType,
-				MediaUrl: resolvedMediaUrl,
-				MediaMetadata: mediaMetadataDto,
+				MediaType: resolvedMedia.MediaType,
+				MediaUrl: resolvedMedia.MediaUrl,
+				MediaMetadata: resolvedMedia.MediaMetadata,
 				BankQuestionId: question.BankQuestionId?.Value,
 				AnswerMode: question.QuestionType?.AnswerMode,
 				QuestionTypeName: question.QuestionType?.Name));

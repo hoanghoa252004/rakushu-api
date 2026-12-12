@@ -71,7 +71,9 @@ internal sealed class GetDetailTranscriptHandler : IRequestHandler<GetDetailTran
 					Sequence: x.Subtitle.Sequence,
 					LanguageCode: x.Subtitle.LanguageCode.ToString(),
 					Text: x.Subtitle.Text) : null,
-				LearningUnits: await Task.WhenAll(x.LearningUnits.Select(async lu => new LearningUnitDetailDto(
+				LearningUnits: await Task.WhenAll(x.LearningUnits
+					.Where(lu => lu.KnowledgeMeaning.IsActive)
+					.Select(async lu => new LearningUnitDetailDto(
 					Id: lu.Id.Value,
 					KnowledgeUnit: new KnowledgeUnitDto(
 						Id: lu.KnowledgeMeaning.KnowledgeUnit.Id.Value,
@@ -95,9 +97,9 @@ internal sealed class GetDetailTranscriptHandler : IRequestHandler<GetDetailTran
 						Meaning: lu.KnowledgeMeaning.Meaning,
 						JapaneseMeaning: lu.KnowledgeMeaning.JapaneseMeaning,
 						Description: lu.KnowledgeMeaning.Description,
-						AlternativeMeaningCount: lu.KnowledgeMeaning.KnowledgeUnit.Meanings.Count,
+						AlternativeMeaningCount: lu.KnowledgeMeaning.KnowledgeUnit.Meanings.Count(m => m.IsActive),
 						AlternativeMeanings: lu.KnowledgeMeaning.KnowledgeUnit.Meanings
-							.Where(m => m.Id != lu.KnowledgeMeaning.Id)
+							.Where(m => m.IsActive && m.Id != lu.KnowledgeMeaning.Id)
 							.Select(m => new KnowledgeMeaningDto(
 								Id: m.Id.Value,
 								SortOrder: m.SortOrder,

@@ -173,7 +173,10 @@ public sealed class ProcessPendingVideoKnowledgeMatchingHandler
 						}
 
 						// Meanings cần được load sẵn trong knowledgeUnits.
-						var meaning = knowledgeUnit.Meanings.FirstOrDefault();
+						var meaning = knowledgeUnit.Meanings
+							.Where(m => m.IsActive)
+							.OrderBy(m => m.SortOrder)
+							.FirstOrDefault();
 
 						if (meaning is null)
 							continue;

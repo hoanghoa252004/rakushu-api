@@ -39,7 +39,8 @@ internal sealed class GetKnowledgeMeaningsHandler : IRequestHandler<GetKnowledge
 		if (unit is null || (!unit.IsActive && _currentUserContext.Role != RoleCodes.LinguisticCurator))
 			return Result.Failure<IReadOnlyList<KnowledgeMeaningDto>>(KnowledgeMeaningErrors.UnitNotFound);
 
-		var meanings = (await _repository.GetByKnowledgeUnitIdAsync(unitId, cancellationToken)).AsEnumerable();
+		var meanings = (await _repository.GetByKnowledgeUnitIdAsync(unitId, cancellationToken))
+			.Where(m => m.IsActive);
 
 		if (!string.IsNullOrWhiteSpace(request.SearchTerm))
 		{

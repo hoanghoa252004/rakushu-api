@@ -9,6 +9,4 @@ public sealed record UpdateBankQuestionCommand(
 	IReadOnlyList<QuestionAnswerDto>? Answers,
 	string CorrectAnswer,
 	string? Explanation = null,
-	string? MediaType = null,
-	string? MediaUrl = null,
-	string? MediaMetadata = null) : IRequest<Result>;
+	Guid? SegmentId = null) : IRequest<Result>;

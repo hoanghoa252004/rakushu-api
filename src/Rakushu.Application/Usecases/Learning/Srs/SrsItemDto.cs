@@ -34,7 +34,8 @@ public sealed record SavedItemSummaryDto(
 	string? JlptLevel = null,
 	string? KnowledgeType = null,
 	string? Status = null,
-	bool IsMastered = false);
+	bool IsMastered = false,
+	bool IsKnowledgeUnitActive = true);
 
 public sealed record SavedItemDetailDto(
 	Guid Id,
@@ -45,7 +46,8 @@ public sealed record SavedItemDetailDto(
 	bool IsActive,
 	DateTimeOffset SavedAt,
 	IReadOnlyList<SrsItemVideoContextDto> VideoContexts,
-	bool IsRevoked = false);
+	bool IsRevoked = false,
+	bool IsKnowledgeUnitActive = true);
 
 public sealed record ScheduleDetailHistoryDto(
 	int ReviewNumber,

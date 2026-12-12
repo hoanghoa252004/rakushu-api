@@ -1,6 +1,5 @@
 using System.Text.Json;
 using MediatR;
-using Rakushu.Application.Abstractions.Infrastructure.AiService;
 using Rakushu.Application.Abstractions.Infrastructure.Authentication;
 using Rakushu.Application.Abstractions.Infrastructure.Clock;
 using Rakushu.Application.Usecases.Learning.Srs;
@@ -9,6 +8,7 @@ using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Identity.User;
 using Rakushu.Domain.Entities.Learning.LearnerEncounterEvent;
 using Rakushu.Domain.Entities.Material.LearningUnit;
+using Rakushu.Domain.Entities.Material.Transcript;
 using Rakushu.Domain.Entities.Srs.BankQuestion;
 using Rakushu.Domain.Entities.Srs.QuestionType;
 using Rakushu.Domain.Entities.Srs.Quiz;
@@ -36,9 +36,10 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 	private readonly IBankQuestionRepository _bankQuestionRepository;
 	private readonly ILearningUnitRepository _learningUnitRepository;
 	private readonly ILearnerEncounterEventRepository _encounterEventRepository;
+	private readonly ITranscriptRepository _transcriptRepository;
+	private readonly ILearnerListeningFilter _learnerListeningFilter;
 	private readonly IQuizRepository _quizRepository;
 	private readonly IQuizAttemptRepository _quizAttemptRepository;
-	private readonly IQuizContentGenerator _quizContentGenerator;
 	private readonly IQuizAttemptSrsService _quizAttemptSrsService;
 	private readonly ICurrentUserContext _currentUserContext;
 	private readonly ISystemClock _systemClock;
@@ -50,9 +51,10 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 		IBankQuestionRepository bankQuestionRepository,
 		ILearningUnitRepository learningUnitRepository,
 		ILearnerEncounterEventRepository encounterEventRepository,
+		ITranscriptRepository transcriptRepository,
+		ILearnerListeningFilter learnerListeningFilter,
 		IQuizRepository quizRepository,
 		IQuizAttemptRepository quizAttemptRepository,
-		IQuizContentGenerator quizContentGenerator,
 		IQuizAttemptSrsService quizAttemptSrsService,
 		ICurrentUserContext currentUserContext,
 		ISystemClock systemClock,
@@ -63,9 +65,10 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 		_bankQuestionRepository = bankQuestionRepository;
 		_learningUnitRepository = learningUnitRepository;
 		_encounterEventRepository = encounterEventRepository;
+		_transcriptRepository = transcriptRepository;
+		_learnerListeningFilter = learnerListeningFilter;
 		_quizRepository = quizRepository;
 		_quizAttemptRepository = quizAttemptRepository;
-		_quizContentGenerator = quizContentGenerator;
 		_quizAttemptSrsService = quizAttemptSrsService;
 		_currentUserContext = currentUserContext;
 		_systemClock = systemClock;
@@ -120,6 +123,16 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 			if (items.Count == 0)
 				return Result.Failure<CreateQuizAttemptResultDto>(QuizErrors.NoQuestionsAvailable);
 
+			var inactiveItems = items
+				.Where(i => i.IsRevoked || !i.IsKnowledgeUnitActive)
+				.ToList();
+
+			if (inactiveItems.Count > 0)
+			{
+				return Result.Failure<CreateQuizAttemptResultDto>(
+					QuizErrors.InactiveKnowledgeUnits(inactiveItems.Select(i => i.Expression)));
+			}
+
 			var meaningIds = items.Select(i => i.KnowledgeMeaningId).Distinct().ToList();
 			var bankQuestions = (await _bankQuestionRepository.GetByMeaningIdsAsync(meaningIds, cancellationToken)).ToList();
 
@@ -158,14 +171,49 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 			if (usageResult.IsFailure)
 				return Result.Failure<CreateQuizAttemptResultDto>(usageResult.Error);
 
+			var mediaSegmentIds = bankQuestions
+				.Where(bq => QuestionMediaHelper.IsMediaQuestionType(bq.QuestionType?.Code))
+				.Select(bq => QuestionMediaHelper.ExtractSegmentId(bq.MediaMetadata))
+				.Where(id => id.HasValue)
+				.Select(id => id!.Value)
+				.Distinct()
+				.ToList();
+
+			var listenedSegmentIds = new HashSet<Guid>();
+			if (mediaSegmentIds.Count > 0)
+			{
+				var timings = await _transcriptRepository.GetSegmentTimingsByIdsAsync(mediaSegmentIds, cancellationToken);
+				if (timings.Count > 0)
+				{
+					listenedSegmentIds = await _learnerListeningFilter.GetListenedSegmentIdsAsync(
+						userId,
+						timings.Values.ToList(),
+						cancellationToken);
+				}
+			}
+
 			var quiz = quizResult.Value;
 			int position = 1;
 			var skippedItems = new List<SkippedItemDto>();
+			var lastBankQuestionBySavedItem = await _quizAttemptRepository.GetLastBankQuestionIdBySavedItemAsync(
+				userId,
+				ids,
+				cancellationToken) ?? new Dictionary<Guid, Guid>();
 
 			foreach (var item in orderedItems)
 			{
 				var matchingQuestions = bankQuestions
 					.Where(bq => bq.KnowledgeMeaningId == item.KnowledgeMeaningId)
+					.Where(bq =>
+					{
+						if (!QuestionMediaHelper.IsMediaQuestionType(bq.QuestionType?.Code))
+						{
+							return true;
+						}
+
+						var segId = QuestionMediaHelper.ExtractSegmentId(bq.MediaMetadata);
+						return segId.HasValue && listenedSegmentIds.Contains(segId.Value);
+					})
 					.ToList();
 
 				if (matchingQuestions.Count == 0)
@@ -174,8 +222,11 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 					continue;
 				}
 
-				// Pick question adaptively based on item's SRS repetition level
-				var bankQ = SrsQuestionSelector.PickQuestionForSrsStage(item, matchingQuestions);
+				// Pick question adaptively based on item's SRS repetition level, avoiding immediate repeats
+				Guid? lastQuestionId = lastBankQuestionBySavedItem.TryGetValue(item.Id.Value, out var prevQId)
+					? prevQId
+					: null;
+				var bankQ = SrsQuestionSelector.PickQuestionForSrsStage(item, matchingQuestions, lastQuestionId);
 
 				var questionResult = Question.Create(
 					item.Id,
@@ -184,8 +235,6 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 					bankQ.Question,
 					bankQ.Answers,
 					bankQ.CorrectAnswer,
-					bankQ.MediaType,
-					bankQ.MediaUrl,
 					bankQ.MediaMetadata);
 
 				if (questionResult.IsFailure)

@@ -49,19 +49,22 @@ internal sealed class UpdateKnowledgeUnitHandler : IRequestHandler<UpdateKnowled
 	private readonly IProficiencyLevelRepository _proficiencyLevelRepository;
 	private readonly IUnitOfWork _unitOfWork;
 	private readonly ISystemClock _systemClock;
+	private readonly IKnowledgeUnitActivationService _activationService;
 
 	public UpdateKnowledgeUnitHandler(
 		IKnowledgeUnitRepository repository,
 		IKnowledgeCollectionRepository collectionRepository,
 		IProficiencyLevelRepository proficiencyLevelRepository,
 		IUnitOfWork unitOfWork,
-		ISystemClock systemClock)
+		ISystemClock systemClock,
+		IKnowledgeUnitActivationService activationService)
 	{
 		_repository = repository;
 		_collectionRepository = collectionRepository;
 		_proficiencyLevelRepository = proficiencyLevelRepository;
 		_unitOfWork = unitOfWork;
 		_systemClock = systemClock;
+		_activationService = activationService;
 	}
 
 	public async Task<Result> Handle(UpdateKnowledgeUnitCommand request, CancellationToken cancellationToken)
@@ -81,6 +84,13 @@ internal sealed class UpdateKnowledgeUnitHandler : IRequestHandler<UpdateKnowled
 
 			if (await _proficiencyLevelRepository.GetByIdAsync(levelId, cancellationToken) is null)
 				return Result.Failure(KnowledgeUnitErrors.ProficiencyLevelNotFound);
+
+			if (request.IsActive)
+			{
+				var canActivate = await _activationService.ValidateCanActivateAsync(unit.Id, cancellationToken);
+				if (canActivate.IsFailure)
+					return canActivate;
+			}
 
 			var updateResult = unit.Update(
 				collectionId,

@@ -22,7 +22,6 @@ public enum SystemConfigurationKey
 	AwsSettings_BedrockGuardrailVersion,
 	AwsSettings_AssistantSystemPrompt,
 	AwsSettings_QuizAdaptiveFeedbackSystemPrompt,
-	AwsSettings_QuizContentGenerationSystemPrompt,
 
 	// AzureSettings
 	AzureSettings_AzureSpeechKey,

@@ -25,6 +25,8 @@ public sealed class QuizAttemptRepository : BaseRepository<QuizAttempt, QuizAtte
 			.Include(qa => qa.Quiz)
 				.ThenInclude(q => q.Questions)
 					.ThenInclude(qn => qn.SavedItem)
+						.ThenInclude(si => si.KnowledgeMeaning)
+							.ThenInclude(km => km.KnowledgeUnit)
 			.SingleOrDefaultAsync(qa => qa.Id == id, cancellationToken);
 	}
 
@@ -218,6 +220,8 @@ public sealed class QuizAttemptRepository : BaseRepository<QuizAttempt, QuizAtte
 			.Include(qa => qa.Quiz)
 				.ThenInclude(q => q.Questions)
 					.ThenInclude(qn => qn.SavedItem)
+						.ThenInclude(si => si.KnowledgeMeaning)
+							.ThenInclude(km => km.KnowledgeUnit)
 			.Where(a => a.Status == QuizAttemptStatus.InProgress && a.ExpiresAt < now)
 			.OrderBy(a => a.ExpiresAt)
 			.Take(maxCount)
@@ -260,5 +264,39 @@ public sealed class QuizAttemptRepository : BaseRepository<QuizAttempt, QuizAtte
 		}
 
 		return new QuizAnswerSummary(correct, incorrect, unanswered);
+	}
+
+	public async Task<IReadOnlyDictionary<Guid, Guid>> GetLastBankQuestionIdBySavedItemAsync(
+		UserId userId,
+		IReadOnlyCollection<SavedItemId> savedItemIds,
+		CancellationToken cancellationToken = default)
+	{
+		if (savedItemIds is null || savedItemIds.Count == 0)
+		{
+			return new Dictionary<Guid, Guid>();
+		}
+
+		var typedItemIds = savedItemIds.Distinct().ToArray();
+		var rows = await (
+			from qa in _context.QuizAttempts.AsNoTracking()
+			join qn in _context.Questions.AsNoTracking() on qa.QuizId equals qn.QuizId
+			where qa.UserId == userId
+				&& (qa.Status == QuizAttemptStatus.Completed || qa.Status == QuizAttemptStatus.Expired)
+				&& typedItemIds.Contains(qn.SavedItemId)
+			orderby qa.CompletedAt ?? qa.CreatedAt descending, qa.CreatedAt descending
+			select new
+			{
+				SavedItemId = qn.SavedItemId.Value,
+				BankQuestionId = qn.BankQuestionId.Value
+			})
+			.ToListAsync(cancellationToken);
+
+		var result = new Dictionary<Guid, Guid>();
+		foreach (var row in rows)
+		{
+			result.TryAdd(row.SavedItemId, row.BankQuestionId);
+		}
+
+		return result;
 	}
 }

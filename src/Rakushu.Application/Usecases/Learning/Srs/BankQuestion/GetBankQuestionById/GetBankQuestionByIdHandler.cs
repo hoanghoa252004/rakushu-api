@@ -8,14 +8,14 @@ namespace Rakushu.Application.Usecases.Learning.Srs.BankQuestion.GetBankQuestion
 internal sealed class GetBankQuestionByIdHandler : IRequestHandler<GetBankQuestionByIdQuery, Result<BankQuestionDetailDto>>
 {
 	private readonly IBankQuestionRepository _bankQuestionRepository;
-	private readonly IStorageService _storageService;
+	private readonly Rakushu.Application.Usecases.Learning.Srs.IQuestionMediaResolver _mediaResolver;
 
 	public GetBankQuestionByIdHandler(
 		IBankQuestionRepository bankQuestionRepository,
-		IStorageService storageService)
+		Rakushu.Application.Usecases.Learning.Srs.IQuestionMediaResolver mediaResolver)
 	{
 		_bankQuestionRepository = bankQuestionRepository;
-		_storageService = storageService;
+		_mediaResolver = mediaResolver;
 	}
 
 	public async Task<Result<BankQuestionDetailDto>> Handle(
@@ -31,22 +31,15 @@ internal sealed class GetBankQuestionByIdHandler : IRequestHandler<GetBankQuesti
 			.Select(opt => new QuestionAnswerDto(opt.Id, opt.Text))
 			.ToList();
 
-		string? resolvedMediaUrl = bq.MediaUrl;
-		if (!string.IsNullOrWhiteSpace(resolvedMediaUrl) &&
-		    !resolvedMediaUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
-		    !resolvedMediaUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-		{
-			try
-			{
-				resolvedMediaUrl = await _storageService.CreatePresignedReadUrlAsync(resolvedMediaUrl, cancellationToken);
-			}
-			catch
-			{
-				resolvedMediaUrl = bq.MediaUrl;
-			}
-		}
-
-		var parsedMetadata = QuestionMediaMetadataParser.Parse(bq.MediaMetadata);
+		var resolvedMedia = await _mediaResolver.ResolveSingleAsync(
+			new Rakushu.Application.Usecases.Learning.Srs.QuestionMediaResolveItem(
+				bq.Id.Value,
+				bq.QuestionType?.Code,
+				bq.MediaMetadata,
+				bq.KnowledgeMeaningId.Value,
+				bq.KnowledgeMeaning?.KnowledgeUnit?.Expression,
+				bq.KnowledgeMeaning?.KnowledgeUnit?.Reading),
+			cancellationToken);
 
 		var dto = new BankQuestionDetailDto(
 			bq.Id.Value,
@@ -65,9 +58,9 @@ internal sealed class GetBankQuestionByIdHandler : IRequestHandler<GetBankQuesti
 			bq.ReviewedAt,
 			bq.CreatedAt,
 			bq.UpdatedAt,
-			bq.MediaType,
-			resolvedMediaUrl,
-			parsedMetadata,
+			resolvedMedia.MediaType,
+			resolvedMedia.MediaUrl,
+			resolvedMedia.MediaMetadata,
 			bq.QuestionType?.AnswerMode,
 			bq.QuestionType?.SrsStage);
 

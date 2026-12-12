@@ -5,4 +5,4 @@ namespace Rakushu.Application.Usecases.Learning.Srs.Flashcards.CreateFlashcardSe
 
 public sealed record CreateFlashcardSessionCommand(
 	IReadOnlyList<Guid> ItemIds,
-	bool DiscardActive = false) : IRequest<Result<Guid>>;
+	bool DiscardActive = false) : IRequest<Result<CreateFlashcardSessionResultDto>>;

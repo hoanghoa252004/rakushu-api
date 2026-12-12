@@ -52,9 +52,9 @@ public static class CurationContextHelper
 			Expression: question.KnowledgeMeaning?.KnowledgeUnit?.Expression,
 			Reading: question.KnowledgeMeaning?.KnowledgeUnit?.Reading,
 			Meaning: question.KnowledgeMeaning?.Meaning,
-			MediaType: string.IsNullOrWhiteSpace(question.MediaType) ? "NONE" : question.MediaType.Trim(),
-			MediaUrl: question.MediaUrl,
-			MediaMetadata: question.MediaMetadata,
+			MediaType: Rakushu.Domain.Entities.Srs.BankQuestion.QuestionMediaHelper.ResolveMediaType(question.QuestionType?.Code),
+			MediaUrl: null,
+			MediaMetadata: Rakushu.Domain.Entities.Srs.BankQuestion.QuestionMediaHelper.NormalizeMediaMetadataJson(question.MediaMetadata),
 			IsActive: question.IsActive);
 
 		return JsonSerializer.Serialize(snapshot, JsonOptions);
@@ -950,11 +950,12 @@ public static class CurationContextHelper
 		bool hasMediaSnap = !string.IsNullOrWhiteSpace(snapshot?.MediaType);
 		if (hasMediaSnap)
 		{
-			var liveMediaType = string.IsNullOrWhiteSpace(liveQuestion.MediaType) ? "NONE" : liveQuestion.MediaType.Trim();
+			var liveMediaType = Rakushu.Domain.Entities.Srs.BankQuestion.QuestionMediaHelper.ResolveMediaType(liveQuestion.QuestionType?.Code);
 			var snapMediaType = snapshot!.MediaType!.Trim();
+			var liveSegId = Rakushu.Domain.Entities.Srs.BankQuestion.QuestionMediaHelper.ExtractSegmentId(liveQuestion.MediaMetadata);
+			var snapSegId = Rakushu.Domain.Entities.Srs.BankQuestion.QuestionMediaHelper.ExtractSegmentId(snapshot.MediaMetadata);
 			if (!string.Equals(liveMediaType, snapMediaType, StringComparison.OrdinalIgnoreCase)
-				|| !string.Equals((liveQuestion.MediaUrl ?? string.Empty).Trim(), (snapshot.MediaUrl ?? string.Empty).Trim(), StringComparison.Ordinal)
-				|| !string.Equals((liveQuestion.MediaMetadata ?? string.Empty).Trim(), (snapshot.MediaMetadata ?? string.Empty).Trim(), StringComparison.Ordinal))
+				|| liveSegId != snapSegId)
 			{
 				return true;
 			}

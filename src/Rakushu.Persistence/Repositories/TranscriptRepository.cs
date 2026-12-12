@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Rakushu.Domain.Entities.Material.Transcript;
 using Rakushu.Domain.Entities.Material.Transcript.TranscriptSegment;
 using Rakushu.Domain.Entities.Material.Video;
+using Rakushu.Domain.Entities.Material.Video.MediaAsset;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -125,5 +126,112 @@ public sealed class TranscriptRepository : BaseRepository<Transcript, Transcript
 			.OrderBy(ts => ts.Sequence)
 			.AsSplitQuery()
 			.ToListAsync(cancellationToken);
+	}
+
+	public async Task<bool> SegmentExistsInPublishedCuratedVideoAsync(
+		TranscriptSegmentId segmentId,
+		CancellationToken cancellationToken = default)
+	{
+		return await _context.TranscriptSegments
+			.AsNoTracking()
+			.AnyAsync(
+				ts => ts.Id == segmentId
+					&& ts.Transcript.Video.SourceType == VideoSource.Curated
+					&& ts.Transcript.Video.Status == VideoStatus.Ready,
+				cancellationToken);
+	}
+
+	public async Task<IReadOnlyDictionary<Guid, TranscriptSegmentMediaInfo>> GetSegmentsWithMediaByIdsAsync(
+		IReadOnlyCollection<Guid> segmentIds,
+		CancellationToken cancellationToken = default)
+	{
+		if (segmentIds is null || segmentIds.Count == 0)
+		{
+			return new Dictionary<Guid, TranscriptSegmentMediaInfo>();
+		}
+
+		var typedIds = segmentIds.Where(id => id != Guid.Empty).Distinct().Select(TranscriptSegmentId.From).ToList();
+		if (typedIds.Count == 0)
+		{
+			return new Dictionary<Guid, TranscriptSegmentMediaInfo>();
+		}
+
+		var segments = await _context.TranscriptSegments
+			.AsNoTracking()
+			.Where(ts => typedIds.Contains(ts.Id))
+			.Include(ts => ts.Subtitle)
+			.Include(ts => ts.Transcript)
+				.ThenInclude(t => t.Video)
+					.ThenInclude(v => v.MediaAssets)
+			.Include(ts => ts.LearningUnits)
+			.AsSplitQuery()
+			.ToListAsync(cancellationToken);
+
+		var result = new Dictionary<Guid, TranscriptSegmentMediaInfo>(segments.Count);
+		foreach (var seg in segments)
+		{
+			var video = seg.Transcript?.Video;
+			if (video is null)
+			{
+				continue;
+			}
+
+			var videoAsset = video.MediaAssets
+				.FirstOrDefault(a => a.AssetType == MediaAssetType.Video);
+
+			var luSpans = seg.LearningUnits
+				.Select(lu => new TranscriptSegmentLearningUnitSpan(
+					lu.KnowledgeMeaningId.Value,
+					lu.StartTokenIndex,
+					lu.EndTokenIndex,
+					lu.DetectionMethod))
+				.ToList();
+
+			result[seg.Id.Value] = new TranscriptSegmentMediaInfo(
+				seg.Id.Value,
+				video.Id.Value,
+				video.Title,
+				videoAsset?.StorageKey,
+				video.SourceUrl,
+				seg.StartTime,
+				seg.EndTime,
+				seg.Text,
+				seg.Subtitle?.Text,
+				luSpans);
+		}
+
+		return result;
+	}
+
+	public async Task<IReadOnlyDictionary<Guid, TranscriptSegmentTimingInfo>> GetSegmentTimingsByIdsAsync(
+		IReadOnlyCollection<Guid> segmentIds,
+		CancellationToken cancellationToken = default)
+	{
+		if (segmentIds is null || segmentIds.Count == 0)
+		{
+			return new Dictionary<Guid, TranscriptSegmentTimingInfo>();
+		}
+
+		var typedIds = segmentIds.Where(id => id != Guid.Empty).Distinct().Select(TranscriptSegmentId.From).ToList();
+		if (typedIds.Count == 0)
+		{
+			return new Dictionary<Guid, TranscriptSegmentTimingInfo>();
+		}
+
+		var rows = await _context.TranscriptSegments
+			.AsNoTracking()
+			.Where(ts => typedIds.Contains(ts.Id))
+			.Select(ts => new
+			{
+				SegmentId = ts.Id.Value,
+				VideoId = ts.Transcript.VideoId.Value,
+				ts.StartTime,
+				ts.EndTime
+			})
+			.ToListAsync(cancellationToken);
+
+		return rows.ToDictionary(
+			x => x.SegmentId,
+			x => new TranscriptSegmentTimingInfo(x.SegmentId, x.VideoId, x.StartTime, x.EndTime));
 	}
 }

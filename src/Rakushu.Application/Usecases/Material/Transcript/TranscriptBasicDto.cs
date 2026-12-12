@@ -41,5 +41,6 @@ public sealed record LearningUnitBasicDto(
 	string Collection, // IT
 	string Type, // Terminology
 	string Expression, // システム開発
-	string Meaning // Phát triển hệ
+	string Meaning, // Phát triển hệ
+	bool IsKnowledgeUnitActive = true
 	);
