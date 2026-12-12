@@ -62,38 +62,6 @@ public sealed class BankQuestion : AggregateRoot<BankQuestionId>
 		});
 	}
 
-	public static Result<BankQuestion> CreateDraftFromAi(
-		KnowledgeMeaningId knowledgeMeaningId,
-		QuestionTypeId questionTypeId,
-		string question,
-		string answers,
-		string correctAnswer,
-		DateTimeOffset now,
-		string? explanation = null,
-		string? mediaMetadata = null)
-	{
-		var validation = Validate(knowledgeMeaningId, questionTypeId, question, correctAnswer);
-		if (validation.IsFailure)
-			return Result.Failure<BankQuestion>(validation.Error);
-
-		return Result.Success(new BankQuestion(BankQuestionId.Create())
-		{
-			KnowledgeMeaningId = knowledgeMeaningId,
-			QuestionTypeId = questionTypeId,
-			Question = question.Trim(),
-			Answers = string.IsNullOrWhiteSpace(answers) ? "[]" : answers.Trim(),
-			CorrectAnswer = correctAnswer.Trim(),
-			Explanation = string.IsNullOrWhiteSpace(explanation) ? null : explanation.Trim(),
-			IsActive = false,
-			Status = QuestionStatus.Draft,
-			SourceType = QuestionSourceType.Ai,
-			ReviewedAt = null,
-			MediaMetadata = QuestionMediaHelper.NormalizeMediaMetadataJson(mediaMetadata),
-			CreatedAt = now,
-			UpdatedAt = now
-		});
-	}
-
 	public void Publish(DateTimeOffset now)
 	{
 		Status = QuestionStatus.Published;

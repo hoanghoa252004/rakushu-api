@@ -15,7 +15,6 @@ public sealed class AwsRuntimeSettings(ISystemConfigurationProvider config)
 	public string BedrockGuardrailVersion => config.GetString(SystemConfigurationKey.AwsSettings_BedrockGuardrailVersion);
 	public string AssistantSystemPrompt => config.GetString(SystemConfigurationKey.AwsSettings_AssistantSystemPrompt);
 	public string QuizAdaptiveFeedbackSystemPrompt => config.GetString(SystemConfigurationKey.AwsSettings_QuizAdaptiveFeedbackSystemPrompt);
-	public string QuizContentGenerationSystemPrompt => config.GetString(SystemConfigurationKey.AwsSettings_QuizContentGenerationSystemPrompt);
 }
 public sealed class AzureRuntimeSettings(ISystemConfigurationProvider config)
 {

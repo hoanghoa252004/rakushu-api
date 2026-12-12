@@ -1,6 +1,5 @@
 using System.Text.Json;
 using MediatR;
-using Rakushu.Application.Abstractions.Infrastructure.AiService;
 using Rakushu.Application.Abstractions.Infrastructure.Authentication;
 using Rakushu.Application.Abstractions.Infrastructure.Clock;
 using Rakushu.Application.Usecases.Learning.Srs;
@@ -41,7 +40,6 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 	private readonly ILearnerListeningFilter _learnerListeningFilter;
 	private readonly IQuizRepository _quizRepository;
 	private readonly IQuizAttemptRepository _quizAttemptRepository;
-	private readonly IQuizContentGenerator _quizContentGenerator;
 	private readonly IQuizAttemptSrsService _quizAttemptSrsService;
 	private readonly ICurrentUserContext _currentUserContext;
 	private readonly ISystemClock _systemClock;
@@ -57,7 +55,6 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 		ILearnerListeningFilter learnerListeningFilter,
 		IQuizRepository quizRepository,
 		IQuizAttemptRepository quizAttemptRepository,
-		IQuizContentGenerator quizContentGenerator,
 		IQuizAttemptSrsService quizAttemptSrsService,
 		ICurrentUserContext currentUserContext,
 		ISystemClock systemClock,
@@ -72,7 +69,6 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 		_learnerListeningFilter = learnerListeningFilter;
 		_quizRepository = quizRepository;
 		_quizAttemptRepository = quizAttemptRepository;
-		_quizContentGenerator = quizContentGenerator;
 		_quizAttemptSrsService = quizAttemptSrsService;
 		_currentUserContext = currentUserContext;
 		_systemClock = systemClock;

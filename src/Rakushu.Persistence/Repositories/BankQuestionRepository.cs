@@ -240,31 +240,6 @@ public sealed class BankQuestionRepository : BaseRepository<BankQuestion, BankQu
 		return (items, totalCount);
 	}
 
-	public async Task<IReadOnlyList<string>> GetRandomDistractorMeaningsAsync(
-		IEnumerable<KnowledgeMeaningId> excludeMeaningIds,
-		int count,
-		CancellationToken cancellationToken = default)
-	{
-		if (count <= 0)
-		{
-			return [];
-		}
-
-		var excludeList = excludeMeaningIds.ToList();
-
-		var meanings = await _context.KnowledgeMeanings
-			.AsNoTracking()
-			.Where(km => km.IsActive
-				&& !excludeList.Contains(km.Id)
-				&& !string.IsNullOrWhiteSpace(km.Meaning))
-			.Select(km => km.Meaning)
-			.Distinct()
-			.Take(count * 4)
-			.ToListAsync(cancellationToken);
-
-		return meanings.OrderBy(_ => Random.Shared.Next()).Take(count).ToList();
-	}
-
 	public async Task<bool> HasBeenUsedInQuizAsync(
 		BankQuestionId id,
 		CancellationToken cancellationToken = default)
@@ -313,59 +288,6 @@ public sealed class BankQuestionRepository : BaseRepository<BankQuestion, BankQu
 				bq.QuestionTypeId == typedQuestionTypeId &&
 				bq.Question == trimmedText,
 				cancellationToken);
-	}
-
-	public async Task<bool> HasDraftOrPublishedQuestionAsync(
-		KnowledgeMeaningId meaningId,
-		CancellationToken cancellationToken = default)
-	{
-		return await _context.BankQuestions
-			.AnyAsync(bq => bq.KnowledgeMeaningId == meaningId &&
-				(bq.Status == QuestionStatus.Draft || (bq.Status == QuestionStatus.Published && bq.IsActive)),
-				cancellationToken);
-	}
-
-	public async Task<QuestionTypeId?> GetQuestionTypeIdByCodeAsync(
-		string code,
-		CancellationToken cancellationToken = default)
-	{
-		var normalizedCode = code.Trim().ToUpperInvariant();
-		var type = await _context.QuestionTypes
-			.FirstOrDefaultAsync(qt => qt.Code == normalizedCode && qt.IsActive, cancellationToken);
-
-		return type?.Id;
-	}
-
-	public async Task<QuestionTypeId> GetDefaultQuestionTypeIdAsync(
-		CancellationToken cancellationToken = default)
-	{
-		var type = await _context.QuestionTypes
-			.FirstOrDefaultAsync(qt => qt.IsActive, cancellationToken);
-
-		return type?.Id ?? QuestionTypeId.Create();
-	}
-
-	public async Task<IReadOnlyList<KnowledgeMeaning>> GetMeaningsNeedingDraftQuestionsAsync(
-		int limit,
-		CancellationToken cancellationToken = default)
-	{
-		var meaningIdsWithQuestions = _context.BankQuestions
-			.Where(bq => bq.Status == QuestionStatus.Draft || (bq.Status == QuestionStatus.Published && bq.IsActive))
-			.Select(bq => bq.KnowledgeMeaningId);
-
-		return await _context.SavedItems
-			.Where(si => si.IsActive && !meaningIdsWithQuestions.Contains(si.KnowledgeMeaningId))
-			.Select(si => si.KnowledgeMeaningId)
-			.Distinct()
-			.Join(
-				_context.KnowledgeMeanings
-					.Include(km => km.KnowledgeUnit)
-					.Where(km => km.IsActive),
-				id => id,
-				km => km.Id,
-				(id, km) => km)
-			.Take(limit)
-			.ToListAsync(cancellationToken);
 	}
 
 	public async Task<int> CountUsableQuestionsByMeaningIdAsync(
