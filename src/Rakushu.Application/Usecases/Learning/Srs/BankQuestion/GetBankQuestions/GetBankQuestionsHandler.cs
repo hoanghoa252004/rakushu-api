@@ -33,8 +33,6 @@ internal sealed class GetBankQuestionsHandler : IRequestHandler<GetBankQuestions
 			meaningId,
 			request.QuestionTypeId,
 			request.IsActive,
-			request.Status,
-			request.SourceType,
 			page,
 			pageSize,
 			cancellationToken);
@@ -61,8 +59,6 @@ internal sealed class GetBankQuestionsHandler : IRequestHandler<GetBankQuestions
 				bq.QuestionType?.Code,
 				bq.Question,
 				bq.IsActive,
-				bq.Status,
-				bq.SourceType,
 				bq.CreatedAt,
 				media.MediaType,
 				media.MediaUrl,

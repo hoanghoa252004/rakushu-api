@@ -10,5 +10,4 @@ public sealed record CreateBankQuestionCommand(
 	IReadOnlyList<QuestionAnswerDto>? Answers,
 	string CorrectAnswer,
 	string? Explanation = null,
-	bool IsActive = true,
 	Guid? SegmentId = null) : IRequest<Result<Guid>>;

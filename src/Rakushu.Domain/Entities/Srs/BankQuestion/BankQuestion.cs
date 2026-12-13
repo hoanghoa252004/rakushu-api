@@ -14,9 +14,6 @@ public sealed class BankQuestion : AggregateRoot<BankQuestionId>
 	public string CorrectAnswer { get; private set; } = null!;
 	public string? Explanation { get; private set; }
 	public bool IsActive { get; private set; }
-	public QuestionStatus Status { get; private set; } = QuestionStatus.Published;
-	public QuestionSourceType SourceType { get; private set; } = QuestionSourceType.Curator;
-	public DateTimeOffset? ReviewedAt { get; private set; }
 	public string? MediaMetadata { get; private set; }
 
 	public DateTimeOffset CreatedAt { get; private set; }
@@ -53,33 +50,10 @@ public sealed class BankQuestion : AggregateRoot<BankQuestionId>
 			CorrectAnswer = correctAnswer.Trim(),
 			Explanation = string.IsNullOrWhiteSpace(explanation) ? null : explanation.Trim(),
 			IsActive = isActive,
-			Status = QuestionStatus.Published,
-			SourceType = QuestionSourceType.Curator,
-			ReviewedAt = now,
 			MediaMetadata = QuestionMediaHelper.NormalizeMediaMetadataJson(mediaMetadata),
 			CreatedAt = now,
 			UpdatedAt = now
 		});
-	}
-
-	public void Publish(DateTimeOffset now)
-	{
-		Status = QuestionStatus.Published;
-		IsActive = true;
-		ReviewedAt = now;
-		UpdatedAt = now;
-	}
-
-	public void UpdateAndPublish(
-		string question,
-		string answers,
-		string correctAnswer,
-		string? explanation,
-		DateTimeOffset now,
-		string? mediaMetadata = null)
-	{
-		Update(question, answers, correctAnswer, explanation, now, mediaMetadata);
-		Publish(now);
 	}
 
 	public void Update(
@@ -101,22 +75,6 @@ public sealed class BankQuestion : AggregateRoot<BankQuestionId>
 	public void Deactivate(DateTimeOffset now)
 	{
 		IsActive = false;
-		UpdatedAt = now;
-	}
-
-	public void Reactivate(
-		string answers,
-		string correctAnswer,
-		string? explanation,
-		DateTimeOffset now,
-		string? mediaMetadata = null,
-		bool isActive = true)
-	{
-		Answers = string.IsNullOrWhiteSpace(answers) ? "[]" : answers.Trim();
-		CorrectAnswer = correctAnswer.Trim();
-		Explanation = string.IsNullOrWhiteSpace(explanation) ? null : explanation.Trim();
-		MediaMetadata = QuestionMediaHelper.NormalizeMediaMetadataJson(mediaMetadata);
-		IsActive = isActive;
 		UpdatedAt = now;
 	}
 

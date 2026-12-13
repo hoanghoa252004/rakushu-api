@@ -127,43 +127,16 @@ internal sealed class CreateBankQuestionHandler : IRequestHandler<CreateBankQues
 
 			bool hadUsableBefore = await _activationService.HasUsableQuestionAsync(meaningId, cancellationToken);
 
-			var existing = await _bankQuestionRepository.FindDuplicateAsync(
+			bool duplicateExists = await _bankQuestionRepository.ExistsDuplicateAsync(
 				meaningId,
 				request.QuestionTypeId,
 				request.Question,
+				excludeId: null,
 				cancellationToken);
 
-			if (existing is not null)
+			if (duplicateExists)
 			{
-				if (existing.IsActive)
-				{
-					return Result.Failure<Guid>(BankQuestionErrors.DuplicateQuestion);
-				}
-
-				// If previously soft-deleted, reactivate and refresh with latest answers and details
-				var reactivateNow = _systemClock.UtcNow;
-
-				existing.Reactivate(
-					answersJson,
-					request.CorrectAnswer,
-					request.Explanation,
-					reactivateNow,
-					normalizedMediaMetadata,
-					request.IsActive);
-
-				if (!hadUsableBefore
-					&& existing.Status == QuestionStatus.Published
-					&& existing.IsActive
-					&& meaning.KnowledgeUnit is not null)
-				{
-					await _activationService.TryAutoActivateForMeaningAsync(
-						meaning.KnowledgeUnit,
-						meaningId,
-						reactivateNow,
-						cancellationToken);
-				}
-
-				return Result.Success(existing.Id.Value);
+				return Result.Failure<Guid>(BankQuestionErrors.DuplicateQuestion);
 			}
 
 			var now = _systemClock.UtcNow;
@@ -176,7 +149,7 @@ internal sealed class CreateBankQuestionHandler : IRequestHandler<CreateBankQues
 				request.CorrectAnswer,
 				now,
 				request.Explanation,
-				request.IsActive,
+				isActive: true,
 				normalizedMediaMetadata);
 
 			if (createResult.IsFailure)
@@ -188,7 +161,6 @@ internal sealed class CreateBankQuestionHandler : IRequestHandler<CreateBankQues
 			_bankQuestionRepository.Add(bankQuestion);
 
 			if (!hadUsableBefore
-				&& bankQuestion.Status == QuestionStatus.Published
 				&& bankQuestion.IsActive
 				&& meaning.KnowledgeUnit is not null)
 			{

@@ -2862,26 +2862,6 @@ namespace Rakushu.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("question_type_id");
 
-                    b.Property<DateTimeOffset?>("ReviewedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("reviewed_at");
-
-                    b.Property<string>("SourceType")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasDefaultValue("Curator")
-                        .HasColumnName("source_type");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasDefaultValue("Published")
-                        .HasColumnName("status");
-
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -2895,14 +2875,8 @@ namespace Rakushu.Persistence.Migrations
                     b.HasIndex("QuestionTypeId")
                         .HasDatabaseName("ix_questions_question_type_id");
 
-                    b.HasIndex("SourceType")
-                        .HasDatabaseName("ix_questions_source_type");
-
-                    b.HasIndex("Status")
-                        .HasDatabaseName("ix_questions_status");
-
-                    b.HasIndex("KnowledgeMeaningId", "Status", "IsActive")
-                        .HasDatabaseName("ix_questions_knowledge_meaning_id_status_is_active");
+                    b.HasIndex("KnowledgeMeaningId", "IsActive")
+                        .HasDatabaseName("ix_questions_knowledge_meaning_id_is_active");
 
                     b.ToTable("questions", "srs");
                 });

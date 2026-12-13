@@ -61,11 +61,7 @@ internal sealed class DeleteKnowledgeMeaningHandler : IRequestHandler<DeleteKnow
 				var meaningQuestions = await _bankQuestionRepository.GetAllByMeaningIdAsync(meaningId, cancellationToken);
 				foreach (var question in meaningQuestions)
 				{
-					if (question.Status == QuestionStatus.Draft)
-					{
-						_bankQuestionRepository.Delete(question);
-					}
-					else if (question.IsActive)
+					if (question.IsActive)
 					{
 						question.Deactivate(now);
 						_bankQuestionRepository.Update(question);
