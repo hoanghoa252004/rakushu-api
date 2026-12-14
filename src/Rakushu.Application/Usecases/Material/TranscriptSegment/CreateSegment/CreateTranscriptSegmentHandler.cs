@@ -120,10 +120,13 @@ internal sealed class CreateTranscriptSegmentHandler
                     return Result.Failure<Guid>(itemResult.Error);
             }
 
-            // 9. Run NLP to generate Bunsetsus and Tokens
-            await _segmentNlpService.ReplaceAsync(
-                segment,
-                cancellationToken);
+            // 9. Run NLP to generate Bunsetsus and Tokens (only when transcript is reviewed)
+            if (transcript.IsReviewed)
+            {
+                await _segmentNlpService.ReplaceAsync(
+                    segment,
+                    cancellationToken);
+            }
 
             return Result.Success(segment.Id.Value);
 

@@ -110,7 +110,7 @@ public sealed class Payment : AggregateRoot<PaymentId>
 		DateTimeOffset updatedAt)
 	{
 		if (Enum.IsDefined(typeof(PaymentStatus), status) == false
-			&& PaymentStatusTransition.IsAllowed(Status, status) == false)
+			|| PaymentStatusTransition.IsAllowed(Status, status) == false)
 			return Result.Failure(PaymentError.InvalidStatusTransition);
 
 		Status = status;
@@ -129,7 +129,8 @@ public sealed class Payment : AggregateRoot<PaymentId>
 			return result;
 		}
 
-		foreach (var transaction in _transactions)
+		foreach (var transaction in _transactions
+			.Where(t => t.Status == Transaction.TransactionStatus.Pending))
 		{
 			var resultCancelTransaction = transaction.Cancel(updatedAt);
 

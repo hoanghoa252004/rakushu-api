@@ -151,8 +151,8 @@ internal sealed class UpdateTranscriptSegmentHandler
 					return Result.Failure(itemResult.Error);
 			}
 
-			// 11. Re-run NLP only when text has changed
-			if (textChanged)
+			// 11. Re-run NLP only when transcript is reviewed and text has changed
+			if (transcript.IsReviewed && textChanged)
 			{
 				await _segmentNlpService.ReplaceAsync(
 					segment,
