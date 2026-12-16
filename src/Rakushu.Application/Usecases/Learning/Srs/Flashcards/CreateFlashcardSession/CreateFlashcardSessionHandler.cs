@@ -1,6 +1,7 @@
 using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Authentication;
 using Rakushu.Application.Abstractions.Infrastructure.Clock;
+using Rakushu.Application.Abstractions.Infrastructure.Configuration;
 using Rakushu.Application.Usecases.Learning.Srs.Flashcards.SubmitFlashcardSession;
 using Rakushu.Domain.Common.Contract;
 using Rakushu.Domain.Common.Errors;
@@ -25,6 +26,7 @@ internal sealed class CreateFlashcardSessionHandler : IRequestHandler<CreateFlas
 	private readonly ICurrentUserContext _currentUserContext;
 	private readonly ISystemClock _systemClock;
 	private readonly IUnitOfWork _unitOfWork;
+	private readonly ISystemConfigurationProvider? _configurationProvider;
 
 	public CreateFlashcardSessionHandler(
 		IFlashcardSessionRepository flashcardSessionRepository,
@@ -35,7 +37,8 @@ internal sealed class CreateFlashcardSessionHandler : IRequestHandler<CreateFlas
 		IFlashcardSrsService flashcardSrsService,
 		ICurrentUserContext currentUserContext,
 		ISystemClock systemClock,
-		IUnitOfWork unitOfWork)
+		IUnitOfWork unitOfWork,
+		ISystemConfigurationProvider? configurationProvider = null)
 	{
 		_flashcardSessionRepository = flashcardSessionRepository;
 		_savedItemRepository = savedItemRepository;
@@ -46,6 +49,7 @@ internal sealed class CreateFlashcardSessionHandler : IRequestHandler<CreateFlas
 		_currentUserContext = currentUserContext;
 		_systemClock = systemClock;
 		_unitOfWork = unitOfWork;
+		_configurationProvider = configurationProvider;
 	}
 
 	public async Task<Result<CreateFlashcardSessionResultDto>> Handle(
@@ -115,6 +119,38 @@ internal sealed class CreateFlashcardSessionHandler : IRequestHandler<CreateFlas
 			{
 				return Result.Failure<CreateFlashcardSessionResultDto>(
 					FlashcardSessionErrors.InactiveKnowledgeUnits(inactiveItems.Select(item => item.Expression)));
+			}
+
+			var limits = await SrsOperationalPolicy.GetLimitsAsync(_configurationProvider, cancellationToken);
+			if (limits.MaxItemsPerSession > 0 && eligibleItems.Count > limits.MaxItemsPerSession)
+			{
+				return Result.Failure<CreateFlashcardSessionResultDto>(
+					FlashcardSessionErrors.MaxItemsPerSessionExceeded(limits.MaxItemsPerSession, eligibleItems.Count));
+			}
+
+			var (todayStartUtc, _) = SrsOperationalPolicy.GetLocalTodayUtcBounds(now, request.TimeZone);
+			var totalEligibleOverdue = await _savedItemRepository.CountEligibleOverdueItemsAsync(
+				userId,
+				todayStartUtc,
+				cancellationToken);
+			var requiredOverdueCount = SrsOperationalPolicy.CalculateMandatoryOverdueCount(
+				limits.MaxItemsPerSession,
+				totalEligibleOverdue);
+			if (requiredOverdueCount > 0)
+			{
+				var requiredOverdueItems = await _savedItemRepository.GetDueItemsAsync(
+					userId,
+					todayStartUtc.AddTicks(-1),
+					requiredOverdueCount,
+					cancellationToken);
+				var missingRequiredIds = SrsOperationalPolicy.GetMissingMandatoryOverdueItemIds(
+					eligibleItems.Select(item => item.Id.Value),
+					requiredOverdueItems.Select(item => item.Id.Value));
+				if (missingRequiredIds.Count > 0)
+				{
+					return Result.Failure<CreateFlashcardSessionResultDto>(
+						FlashcardSessionErrors.OverdueItemsRequired(requiredOverdueItems.Count, missingRequiredIds.Count, totalEligibleOverdue));
+				}
 			}
 
 			var meaningGuids = eligibleItems

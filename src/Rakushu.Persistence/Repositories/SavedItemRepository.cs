@@ -200,6 +200,8 @@ internal sealed class SavedItemRepository : BaseRepository<SavedItem, SavedItemI
 				&& si.Schedule != null
 				&& si.Schedule.DueAt <= now)
 			.OrderBy(si => si.Schedule!.DueAt)
+			.ThenBy(si => si.SavedAt)
+			.ThenBy(si => si.Id)
 			.Take(limit)
 			.ToListAsync(cancellationToken);
 	}
@@ -489,5 +491,38 @@ internal sealed class SavedItemRepository : BaseRepository<SavedItem, SavedItemI
 			.AsSplitQuery()
 			.Where(si => si.UserId == userId && si.IsActive && meaningIds.Contains(si.KnowledgeMeaningId))
 			.ToListAsync(cancellationToken);
+	}
+
+	public async Task<int> CountEligibleOverdueItemsAsync(
+		UserId userId,
+		DateTimeOffset startOfTodayUtc,
+		CancellationToken cancellationToken = default)
+	{
+		return await _context.SavedItems
+			.AsNoTracking()
+			.Where(si =>
+				si.UserId == userId &&
+				si.IsActive &&
+				si.KnowledgeMeaning.IsActive &&
+				si.KnowledgeMeaning.KnowledgeUnit.IsActive &&
+				si.Schedule != null &&
+				si.Schedule.DueAt < startOfTodayUtc)
+			.CountAsync(cancellationToken);
+	}
+
+	public async Task<int> CountSavedItemsInRangeAsync(
+		UserId userId,
+		DateTimeOffset fromUtc,
+		DateTimeOffset toUtc,
+		CancellationToken cancellationToken = default)
+	{
+		return await _context.SavedItems
+			.AsNoTracking()
+			.Where(si =>
+				si.UserId == userId &&
+				si.IsActive &&
+				si.SavedAt >= fromUtc &&
+				si.SavedAt < toUtc)
+			.CountAsync(cancellationToken);
 	}
 }

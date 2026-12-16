@@ -31,4 +31,12 @@ public static class SavedItemErrors
 
 	public static readonly Error EmptyMeaning = Error.Validation(
 		"SAVED_ITEM.EMPTY_MEANING", "Meaning cannot be empty.");
+
+	public static Error DailySaveLimitReached(int maxDailySaves, int todaySavedCount) => Error.Validation(
+		"SAVED_ITEM.DAILY_SAVE_LIMIT_REACHED",
+		$"You have reached the daily limit of {maxDailySaves} saved vocabulary items ({todaySavedCount}/{maxDailySaves}). Please try again tomorrow.");
+
+	public static Error OverdueLimitReached(int maxOverdueAllowed, int currentOverdueCount) => Error.Validation(
+		"SAVED_ITEM.OVERDUE_LIMIT_REACHED",
+		$"You currently have {currentOverdueCount} overdue items (limit: {maxOverdueAllowed}). Please review some overdue items before saving new vocabulary.");
 }

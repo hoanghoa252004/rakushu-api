@@ -64,4 +64,15 @@ public interface ISavedItemRepository : IBaseRepository<SavedItem, SavedItemId>
 		UserId userId,
 		IReadOnlyCollection<KnowledgeMeaningId> meaningIds,
 		CancellationToken cancellationToken = default);
+
+	Task<int> CountEligibleOverdueItemsAsync(
+		UserId userId,
+		DateTimeOffset startOfTodayUtc,
+		CancellationToken cancellationToken = default);
+
+	Task<int> CountSavedItemsInRangeAsync(
+		UserId userId,
+		DateTimeOffset fromUtc,
+		DateTimeOffset toUtc,
+		CancellationToken cancellationToken = default);
 }

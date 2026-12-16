@@ -85,4 +85,12 @@ public static class FlashcardSessionErrors
 	public static readonly Error NoListenedVideoContext = Error.Validation(
 		"FLASHCARD_SESSION.NO_LISTENED_VIDEO_CONTEXT",
 		"None of the selected vocabulary items have any watched video segments yet. Please watch a video containing these words or practice them with Quiz instead.");
+
+	public static Error MaxItemsPerSessionExceeded(int maxItems, int selectedCount) => Error.Validation(
+		"FLASHCARD_SESSION.MAX_ITEMS_EXCEEDED",
+		$"You selected {selectedCount} items, which exceeds the maximum of {maxItems} items allowed per review session.");
+
+	public static Error OverdueItemsRequired(int requiredOverdueCount, int missingOverdueCount, int totalOverdueCount) => Error.Validation(
+		"FLASHCARD_SESSION.OVERDUE_ITEMS_REQUIRED",
+		$"This session must include all {requiredOverdueCount} mandatory overdue item(s) (the oldest overdue items). Missing {missingOverdueCount}; there are {totalOverdueCount} overdue item(s) in total.");
 }

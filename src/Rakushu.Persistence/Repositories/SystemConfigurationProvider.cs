@@ -30,6 +30,24 @@ internal sealed class SystemConfigurationProvider : ISystemConfigurationProvider
 	public async Task<int> GetIntAsync(SystemConfigurationKey key, CancellationToken cancellationToken = default)
 		=> int.Parse((await GetValueAsync(key, cancellationToken)).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture);
 
+	public async Task<int> GetIntOrDefaultAsync(SystemConfigurationKey key, int defaultValue, CancellationToken cancellationToken = default)
+	{
+		var raw = await _context.SystemConfigurations
+			.AsNoTracking()
+			.Where(c => c.ConfigKey == key)
+			.Select(c => c.ConfigValue)
+			.SingleOrDefaultAsync(cancellationToken);
+
+		if (string.IsNullOrWhiteSpace(raw))
+		{
+			return defaultValue;
+		}
+
+		return int.TryParse(raw.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+			? parsed
+			: defaultValue;
+	}
+
 	public async Task<bool> GetBoolAsync(SystemConfigurationKey key, CancellationToken cancellationToken = default)
 		=> bool.Parse((await GetValueAsync(key, cancellationToken)).Trim());
 

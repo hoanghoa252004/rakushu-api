@@ -33,4 +33,12 @@ public static class QuizErrors
 			"QUIZ.INACTIVE_KNOWLEDGE_UNIT",
 			$"The following vocabulary items are currently inactive and cannot be included in a quiz: {joined}. Please deselect them and try again.");
 	}
+
+	public static Error MaxItemsPerSessionExceeded(int maxItems, int selectedCount) => Error.Validation(
+		"QUIZ.MAX_ITEMS_EXCEEDED",
+		$"You selected {selectedCount} items, which exceeds the maximum of {maxItems} items allowed per review session.");
+
+	public static Error OverdueItemsRequired(int requiredOverdueCount, int missingOverdueCount, int totalOverdueCount) => Error.Validation(
+		"QUIZ.OVERDUE_ITEMS_REQUIRED",
+		$"This session must include all {requiredOverdueCount} mandatory overdue item(s) (the oldest overdue items). Missing {missingOverdueCount}; there are {totalOverdueCount} overdue item(s) in total.");
 }

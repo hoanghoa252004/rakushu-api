@@ -51,5 +51,8 @@ public enum SystemConfigurationKey
 
 	// Operation
 	Operation_MaxDurationUploadInMinutes,
-	Operation_ShadowingPassAccuracyScore
+	Operation_ShadowingPassAccuracyScore,
+	Operation_SrsMaxItemsPerSession,
+	Operation_SrsMaxDailySavedItems,
+	Operation_SrsMaxOverdueItemsBeforeSaveBlock
 }

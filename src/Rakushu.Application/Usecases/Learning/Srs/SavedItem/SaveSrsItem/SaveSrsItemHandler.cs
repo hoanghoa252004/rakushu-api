@@ -1,7 +1,9 @@
 using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Authentication;
 using Rakushu.Application.Abstractions.Infrastructure.Clock;
+using Rakushu.Application.Abstractions.Infrastructure.Configuration;
 using Rakushu.Domain.Common.Contract;
+using Rakushu.Domain.Common.Errors;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Identity.User;
 using Rakushu.Domain.Entities.Knowledge.KnowledgeMeaning;
@@ -17,19 +19,58 @@ internal sealed class SaveSrsItemHandler : IRequestHandler<SaveSrsItemCommand, R
 	private readonly ICurrentUserContext _currentUserContext;
 	private readonly ISystemClock _systemClock;
 	private readonly IUnitOfWork _unitOfWork;
+	private readonly ISystemConfigurationProvider? _configurationProvider;
 
 	public SaveSrsItemHandler(
 		ISavedItemRepository savedItemRepository,
 		IKnowledgeMeaningRepository knowledgeMeaningRepository,
 		ICurrentUserContext currentUserContext,
 		ISystemClock systemClock,
-		IUnitOfWork unitOfWork)
+		IUnitOfWork unitOfWork,
+		ISystemConfigurationProvider? configurationProvider = null)
 	{
 		_savedItemRepository = savedItemRepository;
 		_knowledgeMeaningRepository = knowledgeMeaningRepository;
 		_currentUserContext = currentUserContext;
 		_systemClock = systemClock;
 		_unitOfWork = unitOfWork;
+		_configurationProvider = configurationProvider;
+	}
+
+	private async Task<Error?> CheckSaveLimitsAsync(
+		UserId userId,
+		DateTimeOffset now,
+		CancellationToken cancellationToken)
+	{
+		var limits = await SrsOperationalPolicy.GetLimitsAsync(_configurationProvider, cancellationToken);
+		var (todayStartUtc, todayEndUtc) = SrsOperationalPolicy.GetLocalTodayUtcBounds(now);
+
+		if (limits.MaxOverdueItemsBeforeSaveBlock > 0)
+		{
+			var currentOverdueCount = await _savedItemRepository.CountEligibleOverdueItemsAsync(
+				userId,
+				todayStartUtc,
+				cancellationToken);
+			if (currentOverdueCount >= limits.MaxOverdueItemsBeforeSaveBlock)
+			{
+				return SavedItemErrors.OverdueLimitReached(limits.MaxOverdueItemsBeforeSaveBlock, currentOverdueCount);
+			}
+		}
+
+		if (limits.MaxDailySavedItems > 0)
+		{
+			var todaySavedCount = await _savedItemRepository.CountSavedItemsInRangeAsync(
+				userId,
+				todayStartUtc,
+				todayEndUtc,
+				cancellationToken);
+			if (todaySavedCount >= limits.MaxDailySavedItems)
+			{
+				return SavedItemErrors.DailySaveLimitReached(limits.MaxDailySavedItems, todaySavedCount);
+			}
+		}
+
+		return null;
 	}
 
 	public async Task<Result<Guid>> Handle(
@@ -42,6 +83,7 @@ internal sealed class SaveSrsItemHandler : IRequestHandler<SaveSrsItemCommand, R
 
 		return await _unitOfWork.ExecuteAsync(async () =>
 		{
+			var now = _systemClock.UtcNow;
 			var meaningId = KnowledgeMeaningId.From(request.MeaningId);
 			var existingItem = await _savedItemRepository.GetByUserAndMeaningAsync(userId, meaningId, cancellationToken);
 			if (existingItem is not null)
@@ -61,6 +103,12 @@ internal sealed class SaveSrsItemHandler : IRequestHandler<SaveSrsItemCommand, R
 					return Result.Failure<Guid>(SavedItemErrors.KnowledgeUnitInactive);
 				}
 
+				var reactivateLimitError = await CheckSaveLimitsAsync(userId, now, cancellationToken);
+				if (reactivateLimitError is not null)
+				{
+					return Result.Failure<Guid>(reactivateLimitError);
+				}
+
 				existingItem.Activate();
 				_savedItemRepository.Update(existingItem);
 				return Result.Success(existingItem.Id.Value);
@@ -75,7 +123,11 @@ internal sealed class SaveSrsItemHandler : IRequestHandler<SaveSrsItemCommand, R
 				return Result.Failure<Guid>(SavedItemErrors.KnowledgeUnitInactive);
 			}
 
-			var now = _systemClock.UtcNow;
+			var createLimitError = await CheckSaveLimitsAsync(userId, now, cancellationToken);
+			if (createLimitError is not null)
+			{
+				return Result.Failure<Guid>(createLimitError);
+			}
 
 			var savedItemResult = Domain.Entities.Srs.SavedItem.SavedItem.Create(
 				userId,
