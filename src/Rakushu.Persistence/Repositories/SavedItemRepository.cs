@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Rakushu.Domain.Entities.Identity.User;
+using Rakushu.Domain.Entities.Knowledge.KnowledgeCollection;
 using Rakushu.Domain.Entities.Knowledge.KnowledgeMeaning;
 using Rakushu.Domain.Entities.Knowledge.KnowledgeUnit;
 using Rakushu.Domain.Entities.Srs.SavedItem;
@@ -332,6 +333,9 @@ internal sealed class SavedItemRepository : BaseRepository<SavedItem, SavedItemI
 			.Include(si => si.KnowledgeMeaning)
 				.ThenInclude(km => km.KnowledgeUnit)
 					.ThenInclude(ku => ku.ProficiencyLevel)
+			.Include(si => si.KnowledgeMeaning)
+				.ThenInclude(km => km.KnowledgeUnit)
+					.ThenInclude(ku => ku.KnowledgeCollection)
 			.Where(si => si.UserId == userId);
 
 		bool targetIsActive = options.IsActive
@@ -355,6 +359,12 @@ internal sealed class SavedItemRepository : BaseRepository<SavedItem, SavedItemI
 			&& Enum.TryParse<KnowledgeUnitType>(options.KnowledgeType.Trim(), ignoreCase: true, out var knowledgeType))
 		{
 			query = query.Where(si => si.KnowledgeMeaning.KnowledgeUnit.KnowledgeType == knowledgeType);
+		}
+
+		if (options.CollectionId.HasValue && options.CollectionId.Value != Guid.Empty)
+		{
+			var targetCollectionId = KnowledgeCollectionId.From(options.CollectionId.Value);
+			query = query.Where(si => si.KnowledgeMeaning.KnowledgeUnit.KnowledgeCollectionId == targetCollectionId);
 		}
 
 		if (!string.IsNullOrWhiteSpace(options.Search))

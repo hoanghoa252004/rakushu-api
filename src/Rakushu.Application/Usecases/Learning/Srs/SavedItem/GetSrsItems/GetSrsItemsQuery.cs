@@ -17,4 +17,5 @@ public sealed record GetSrsItemsQuery(
 	string? Search = null,
 	string? DueDate = null,
 	string? TimeZone = null,
-	bool? IsActive = null) : IRequest<Result<PaginatedList<SavedItemSummaryDto>>>;
+	bool? IsActive = null,
+	Guid? CollectionId = null) : IRequest<Result<PaginatedList<SavedItemSummaryDto>>>;

@@ -35,7 +35,10 @@ public sealed record SavedItemSummaryDto(
 	string? KnowledgeType = null,
 	string? Status = null,
 	bool IsMastered = false,
-	bool IsKnowledgeUnitActive = true);
+	bool IsKnowledgeUnitActive = true,
+	Guid? KnowledgeCollectionId = null,
+	string? KnowledgeCollectionCode = null,
+	string? KnowledgeCollectionName = null);
 
 public sealed record SavedItemDetailDto(
 	Guid Id,
