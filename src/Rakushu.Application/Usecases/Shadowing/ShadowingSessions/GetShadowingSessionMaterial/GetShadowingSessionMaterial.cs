@@ -2,6 +2,7 @@ using FluentValidation;
 using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Storage;
 using Rakushu.Domain.Common.Results;
+using Rakushu.Domain.Entities.Identity.Role;
 using Rakushu.Domain.Entities.Shadowing.ShadowingMaterial;
 using Rakushu.Domain.Entities.Shadowing.ShadowingRole;
 using Rakushu.Domain.Entities.Shadowing.ShadowingRoleLine;
@@ -40,7 +41,9 @@ internal sealed class GetShadowingSessionMaterialHandler(
 		if (session is null)
 			return Result.Failure<ShadowingMaterials.ShadowingMaterialDto>(ShadowingSessionErrors.NotFound);
 
-		if (currentUser.UserId is null || !session.Members.Any(m => m.MemberId == currentUser.UserId))
+		var isCuratorOrAdmin = currentUser.Role is RoleCodes.LinguisticCurator or RoleCodes.SystemAdministrator;
+		var isMember = currentUser.UserId is not null && session.Members.Any(m => m.MemberId == currentUser.UserId);
+		if (!isCuratorOrAdmin && !isMember)
 			return Result.Failure<ShadowingMaterials.ShadowingMaterialDto>(ShadowingSessionErrors.NotMember);
 
 		var material = await materialRepository.GetByIdAsync(session.ShadowingMaterialId, cancellationToken);
