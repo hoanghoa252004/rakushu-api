@@ -1,7 +1,6 @@
 ﻿using System.Text.Json;
 using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Clock;
-using Rakushu.Application.Usecases.Knowledge.KnowledgeUnit;
 using Rakushu.Domain.Common.Contract;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Material.Transcript;
@@ -17,20 +16,17 @@ internal sealed class UpdateBankQuestionHandler : IRequestHandler<UpdateBankQues
 	private readonly ITranscriptRepository _transcriptRepository;
 	private readonly ISystemClock _systemClock;
 	private readonly IUnitOfWork _unitOfWork;
-	private readonly IKnowledgeUnitActivationService _activationService;
 
 	public UpdateBankQuestionHandler(
 		IBankQuestionRepository bankQuestionRepository,
 		ITranscriptRepository transcriptRepository,
 		ISystemClock systemClock,
-		IUnitOfWork unitOfWork,
-		IKnowledgeUnitActivationService activationService)
+		IUnitOfWork unitOfWork)
 	{
 		_bankQuestionRepository = bankQuestionRepository;
 		_transcriptRepository = transcriptRepository;
 		_systemClock = systemClock;
 		_unitOfWork = unitOfWork;
-		_activationService = activationService;
 	}
 
 	public async Task<Result> Handle(
@@ -46,8 +42,8 @@ internal sealed class UpdateBankQuestionHandler : IRequestHandler<UpdateBankQues
 				return Result.Failure(BankQuestionErrors.NotFound);
 			}
 
-			// Câu hỏi đã Published nhưng bị hủy kích hoạt (!IsActive) => đã xóa mềm (Archived), khóa chỉ đọc tuyệt đối
-			if (question.Status == QuestionStatus.Published && !question.IsActive)
+			// Câu hỏi đã bị xóa mềm (!IsActive) => đã lưu trữ (Archived), khóa chỉ đọc tuyệt đối
+			if (!question.IsActive)
 			{
 				return Result.Failure(BankQuestionErrors.AlreadyArchived);
 			}
@@ -140,45 +136,15 @@ internal sealed class UpdateBankQuestionHandler : IRequestHandler<UpdateBankQues
 
 			var now = _systemClock.UtcNow;
 
-			if (question.Status == QuestionStatus.Draft)
-			{
-				bool hadUsableBefore = await _activationService.HasUsableQuestionAsync(
-					question.KnowledgeMeaningId,
-					cancellationToken);
+			question.Update(
+				request.Question,
+				answersJson ?? question.Answers,
+				request.CorrectAnswer,
+				request.Explanation,
+				now,
+				normalizedMediaMetadata);
 
-				question.UpdateAndPublish(
-					request.Question,
-					answersJson ?? question.Answers,
-					request.CorrectAnswer,
-					request.Explanation,
-					now,
-					normalizedMediaMetadata);
-
-				_bankQuestionRepository.Update(question);
-
-				if (!hadUsableBefore
-					&& (question.QuestionType?.IsActive ?? false)
-					&& question.KnowledgeMeaning?.KnowledgeUnit is not null)
-				{
-					await _activationService.TryAutoActivateForMeaningAsync(
-						question.KnowledgeMeaning.KnowledgeUnit,
-						question.KnowledgeMeaningId,
-						now,
-						cancellationToken);
-				}
-			}
-			else
-			{
-				question.Update(
-					request.Question,
-					answersJson ?? question.Answers,
-					request.CorrectAnswer,
-					request.Explanation,
-					now,
-					normalizedMediaMetadata);
-
-				_bankQuestionRepository.Update(question);
-			}
+			_bankQuestionRepository.Update(question);
 
 			return Result.Success();
 		}, cancellationToken);

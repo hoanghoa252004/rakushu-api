@@ -44,11 +44,11 @@ public static class BankQuestionErrors
 		"BANK_QUESTION.CHOICES_REQUIRED", "Multiple-choice questions require at least 2 answer choices.");
 
 	public static readonly Error AlreadyArchived = Error.Validation(
-		"BANK_QUESTION.ALREADY_ARCHIVED", "This bank question has been archived (soft-deleted) and cannot be modified or published.");
+		"BANK_QUESTION.ALREADY_ARCHIVED", "This bank question has been archived (soft-deleted) and cannot be modified.");
 
 	public static readonly Error CannotDeleteLastQuestion = Error.Validation(
 		"BANK_QUESTION.CANNOT_DELETE_LAST_QUESTION",
-		"Cannot delete the last published active question of this meaning while its knowledge unit is active. Add another question or deactivate the knowledge unit first.");
+		"Cannot delete the last active question of this meaning while its knowledge unit is active. Add another question or deactivate the knowledge unit first.");
 
 	public static readonly Error MediaSegmentRequired = Error.Validation(
 		"BANK_QUESTION.MEDIA_SEGMENT_REQUIRED", "Media questions (VIDEO_CLOZE, AUDIO_DICTATION) require a valid transcript segment ID.");

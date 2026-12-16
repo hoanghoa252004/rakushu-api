@@ -39,7 +39,6 @@ internal sealed class CreateBankQuestion : IEndpoint
 					request.Answers,
 					request.CorrectAnswer,
 					request.Explanation,
-					request.IsActive,
 					segmentId);
 
 				var result = await sender.Send(command, cancellationToken);
@@ -68,6 +67,5 @@ public sealed record CreateBankQuestionRequest(
 	IReadOnlyList<QuestionAnswerDto>? Answers,
 	string CorrectAnswer,
 	string? Explanation = null,
-	bool IsActive = true,
 	Guid? SegmentId = null,
 	JsonElement? MediaMetadata = null);

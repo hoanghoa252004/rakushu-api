@@ -1,5 +1,4 @@
 using MediatR;
-using Rakushu.Application.Abstractions.Infrastructure.Storage;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Srs.BankQuestion;
 
@@ -53,9 +52,6 @@ internal sealed class GetBankQuestionByIdHandler : IRequestHandler<GetBankQuesti
 			bq.CorrectAnswer,
 			bq.Explanation,
 			bq.IsActive,
-			bq.Status,
-			bq.SourceType,
-			bq.ReviewedAt,
 			bq.CreatedAt,
 			bq.UpdatedAt,
 			resolvedMedia.MediaType,
