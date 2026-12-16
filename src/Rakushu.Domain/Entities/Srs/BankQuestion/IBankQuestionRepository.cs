@@ -34,19 +34,6 @@ public interface IBankQuestionRepository : IBaseRepository<BankQuestion, BankQue
 		KnowledgeMeaningId? meaningId = null,
 		Guid? questionTypeId = null,
 		bool? isActive = null,
-		QuestionStatus? status = null,
-		QuestionSourceType? sourceType = null,
-		int page = 1,
-		int pageSize = 20,
-		CancellationToken cancellationToken = default);
-
-	Task<(IReadOnlyList<BankQuestion> Items, int TotalCount)> GetReviewQueueAsync(
-		QuestionStatus? status = QuestionStatus.Draft,
-		QuestionSourceType? sourceType = null,
-		string? level = null,
-		string? questionTypeCode = null,
-		string? mediaType = null,
-		string? search = null,
 		int page = 1,
 		int pageSize = 20,
 		CancellationToken cancellationToken = default);
@@ -64,12 +51,6 @@ public interface IBankQuestionRepository : IBaseRepository<BankQuestion, BankQue
 		Guid questionTypeId,
 		string questionText,
 		BankQuestionId? excludeId = null,
-		CancellationToken cancellationToken = default);
-
-	Task<BankQuestion?> FindDuplicateAsync(
-		KnowledgeMeaningId meaningId,
-		Guid questionTypeId,
-		string questionText,
 		CancellationToken cancellationToken = default);
 
 	Task<int> CountUsableQuestionsByMeaningIdAsync(

@@ -5,7 +5,6 @@ using Rakushu.Application.Usecases.Analytics.Curator;
 using Rakushu.Domain.Entities.Curation.Report;
 using Rakushu.Domain.Entities.Knowledge.KnowledgeUnit;
 using Rakushu.Domain.Entities.Material.Video;
-using Rakushu.Domain.Entities.Srs.BankQuestion;
 
 namespace Rakushu.Persistence.Queries;
 
@@ -129,18 +128,16 @@ internal sealed partial class CuratorAnalyticsQueryService : ICuratorAnalyticsQu
 		var questionGroups = await _context.BankQuestions
 			.AsNoTracking()
 			.Where(q => q.KnowledgeMeaning.IsActive)
-			.GroupBy(q => new { q.Status, q.IsActive, QuestionTypeCode = q.QuestionType != null ? q.QuestionType.Code : null })
+			.GroupBy(q => new { q.IsActive, QuestionTypeCode = q.QuestionType != null ? q.QuestionType.Code : null })
 			.Select(g => new
 			{
-				g.Key.Status,
 				g.Key.IsActive,
 				g.Key.QuestionTypeCode,
 				Count = g.Count()
 			})
 			.ToListAsync(cancellationToken);
 
-		int publishedCount = 0;
-		int draftCount = 0;
+		int totalQuestions = 0;
 		int inactiveCount = 0;
 		int withAudio = 0;
 		int withVideo = 0;
@@ -149,20 +146,13 @@ internal sealed partial class CuratorAnalyticsQueryService : ICuratorAnalyticsQu
 
 		foreach (var group in questionGroups)
 		{
-			if (group.Status == QuestionStatus.Published && !group.IsActive)
+			if (!group.IsActive)
 			{
 				inactiveCount += group.Count;
 				continue;
 			}
 
-			if (group.Status == QuestionStatus.Draft)
-			{
-				draftCount += group.Count;
-			}
-			else if (group.Status == QuestionStatus.Published && group.IsActive)
-			{
-				publishedCount += group.Count;
-			}
+			totalQuestions += group.Count;
 
 			var mediaType = Rakushu.Domain.Entities.Srs.BankQuestion.QuestionMediaHelper.ResolveMediaType(group.QuestionTypeCode);
 			switch (mediaType)
@@ -182,26 +172,14 @@ internal sealed partial class CuratorAnalyticsQueryService : ICuratorAnalyticsQu
 			}
 		}
 
-		int totalQuestions = publishedCount + draftCount;
-		double publishedRatePercent = totalQuestions > 0
-			? Math.Round((double)publishedCount / totalQuestions * 100.0, 1)
-			: 0.0;
-		double draftRatePercent = totalQuestions > 0
-			? Math.Round((double)draftCount / totalQuestions * 100.0, 1)
-			: 0.0;
-
 		var questionBankSummary = new CuratorQuestionBankSummaryCountsDto(
 			totalQuestions,
-			publishedCount,
-			draftCount,
 			inactiveCount,
 			withAudio + withVideo + withImage,
 			withAudio,
 			withVideo,
 			withImage,
-			textOnly,
-			publishedRatePercent,
-			draftRatePercent);
+			textOnly);
 
 		var collectionCounts = await _context.KnowledgeCollections
 			.AsNoTracking()

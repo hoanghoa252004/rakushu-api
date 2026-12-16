@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Rakushu.Application.Usecases.Analytics.Curator;
-using Rakushu.Domain.Entities.Srs.BankQuestion;
 
 namespace Rakushu.Persistence.Queries;
 
@@ -22,7 +21,7 @@ internal sealed partial class CuratorAnalyticsQueryService
 			})
 			.ToListAsync(cancellationToken);
 
-		// 2. Single aggregate GROUP BY across (QuestionTypeId, Status, IsActive, MediaType).
+		// 2. Single aggregate GROUP BY across (QuestionTypeId, IsActive).
 		var questionGroups = await _context.BankQuestions
 			.AsNoTracking()
 			.Where(q => q.KnowledgeMeaning.IsActive)
@@ -30,50 +29,37 @@ internal sealed partial class CuratorAnalyticsQueryService
 			{
 				q.QuestionTypeId,
 				QuestionTypeCode = q.QuestionType != null ? q.QuestionType.Code : null,
-				q.Status,
 				q.IsActive
 			})
 			.Select(g => new
 			{
 				g.Key.QuestionTypeId,
 				g.Key.QuestionTypeCode,
-				g.Key.Status,
 				g.Key.IsActive,
 				Count = g.Count()
 			})
 			.ToListAsync(cancellationToken);
 
-		int publishedCount = 0;
-		int draftCount = 0;
+		int totalQuestions = 0;
 		int inactiveCount = 0;
 		int withAudioCount = 0;
 		int withVideoCount = 0;
 		int withImageCount = 0;
 		int textOnlyCount = 0;
 
-		var publishedByType = new Dictionary<Guid, int>();
-		var draftByType = new Dictionary<Guid, int>();
+		var countByType = new Dictionary<Guid, int>();
 
 		foreach (var group in questionGroups)
 		{
-			if (group.Status == QuestionStatus.Published && !group.IsActive)
+			if (!group.IsActive)
 			{
 				inactiveCount += group.Count;
 				continue;
 			}
 
 			var typeId = group.QuestionTypeId.Value;
-
-			if (group.Status == QuestionStatus.Draft)
-			{
-				draftCount += group.Count;
-				draftByType[typeId] = draftByType.GetValueOrDefault(typeId) + group.Count;
-			}
-			else if (group.Status == QuestionStatus.Published && group.IsActive)
-			{
-				publishedCount += group.Count;
-				publishedByType[typeId] = publishedByType.GetValueOrDefault(typeId) + group.Count;
-			}
+			totalQuestions += group.Count;
+			countByType[typeId] = countByType.GetValueOrDefault(typeId) + group.Count;
 
 			var mediaType = Rakushu.Domain.Entities.Srs.BankQuestion.QuestionMediaHelper.ResolveMediaType(group.QuestionTypeCode);
 			switch (mediaType)
@@ -93,48 +79,36 @@ internal sealed partial class CuratorAnalyticsQueryService
 			}
 		}
 
-		// 3. Period activity counts (exclude soft-deleted Published && !IsActive and inactive meanings; AI Drafts are IsActive = false by design).
+		// 3. Period activity counts (exclude soft-deleted !IsActive and inactive meanings).
 		int periodCreatedCount = await _context.BankQuestions
 			.AsNoTracking()
 			.CountAsync(
 				q => q.KnowledgeMeaning.IsActive
-					&& (q.Status == QuestionStatus.Draft || (q.Status == QuestionStatus.Published && q.IsActive))
-					&& q.CreatedAt >= windowStartUtc,
-				cancellationToken);
-
-		int periodReviewedCount = await _context.BankQuestions
-			.AsNoTracking()
-			.CountAsync(
-				q => q.KnowledgeMeaning.IsActive
-					&& q.Status == QuestionStatus.Published
 					&& q.IsActive
-					&& q.ReviewedAt != null
-					&& q.ReviewedAt >= windowStartUtc,
+					&& q.CreatedAt >= windowStartUtc,
 				cancellationToken);
 
 		var typeDistribution = questionTypes.Select(qt =>
 		{
-			int pub = publishedByType.GetValueOrDefault(qt.Id.Value);
-			int dr = draftByType.GetValueOrDefault(qt.Id.Value);
-			double draftPercent = draftCount > 0
-				? Math.Round((double)dr / draftCount * 100.0, 1)
+			int count = countByType.GetValueOrDefault(qt.Id.Value);
+			double percentage = totalQuestions > 0
+				? Math.Round((double)count / totalQuestions * 100.0, 1)
 				: 0.0;
 
 			return new CuratorQuestionTypeBreakdownDto(
 				qt.Id.Value,
 				qt.Code,
 				qt.Name,
-				pub + dr,
-				pub,
-				dr,
-				draftPercent);
+				count,
+				percentage);
 		}).OrderByDescending(x => x.TotalCount).ThenBy(x => x.Code).ToList();
 
-		// 4. Recent draft questions queue (max 6, newest first).
-		var recentDraftRaw = await _context.BankQuestions
+		// 4. Recent active questions (max 6, most recently updated/created first).
+		var recentQuestionsRaw = await _context.BankQuestions
 			.AsNoTracking()
-			.Where(q => q.Status == QuestionStatus.Draft && q.KnowledgeMeaning.IsActive)
-			.OrderByDescending(q => q.CreatedAt)
+			.Where(q => q.IsActive && q.KnowledgeMeaning.IsActive)
+			.OrderByDescending(q => q.UpdatedAt)
+			.ThenByDescending(q => q.CreatedAt)
 			.Take(PriorityQueueLimit)
 			.Select(q => new
 			{
@@ -154,7 +128,7 @@ internal sealed partial class CuratorAnalyticsQueryService
 			})
 			.ToListAsync(cancellationToken);
 
-		var recentDraftQuestions = recentDraftRaw.Select(q => new CuratorDraftQuestionItemDto(
+		var recentQuestions = recentQuestionsRaw.Select(q => new CuratorRecentQuestionItemDto(
 			q.Id.Value,
 			q.QuestionTypeCode,
 			q.QuestionTypeName,
@@ -164,29 +138,22 @@ internal sealed partial class CuratorAnalyticsQueryService
 			q.CreatedAt,
 			string.IsNullOrWhiteSpace(q.JlptLevel) ? null : q.JlptLevel.Trim().ToUpperInvariant())).ToList();
 
-		int totalQuestions = publishedCount + draftCount;
-		double publishedRatePercent = totalQuestions > 0
-			? Math.Round((double)publishedCount / totalQuestions * 100.0, 1)
-			: 0.0;
-		double draftRatePercent = totalQuestions > 0
-			? Math.Round((double)draftCount / totalQuestions * 100.0, 1)
+		int mediaCount = withAudioCount + withVideoCount + withImageCount;
+		double mediaRatePercent = totalQuestions > 0
+			? Math.Round((double)mediaCount / totalQuestions * 100.0, 1)
 			: 0.0;
 
 		return new CuratorQuestionBankAnalyticsDto(
 			totalQuestions,
-			publishedCount,
-			draftCount,
 			inactiveCount,
-			withAudioCount + withVideoCount + withImageCount,
+			mediaCount,
 			withAudioCount,
 			withVideoCount,
 			withImageCount,
 			textOnlyCount,
 			periodCreatedCount,
-			periodReviewedCount,
 			typeDistribution,
-			recentDraftQuestions,
-			publishedRatePercent,
-			draftRatePercent);
+			recentQuestions,
+			mediaRatePercent);
 	}
 }

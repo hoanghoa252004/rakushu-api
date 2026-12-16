@@ -98,8 +98,7 @@ internal sealed class KnowledgeUnitActivationService : IKnowledgeUnitActivationS
 		BankQuestionEntity question,
 		CancellationToken cancellationToken = default)
 	{
-		bool isUsable = question.Status == QuestionStatus.Published
-			&& question.IsActive
+		bool isUsable = question.IsActive
 			&& (question.QuestionType?.IsActive ?? false);
 
 		if (!isUsable)

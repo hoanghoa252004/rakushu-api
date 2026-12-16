@@ -40,16 +40,12 @@ public sealed record CuratorVideosSummaryCountsDto(
 
 public sealed record CuratorQuestionBankSummaryCountsDto(
 	int TotalQuestions,
-	int PublishedCount,
-	int DraftCount,
 	int InactiveCount,
 	int MediaCount,
 	int WithAudioCount,
 	int WithVideoCount,
 	int WithImageCount,
-	int TextOnlyCount,
-	double PublishedRatePercent = 0.0,
-	double DraftRatePercent = 0.0);
+	int TextOnlyCount);
 
 public sealed record CuratorKnowledgeSummaryCountsDto(
 	int TotalCollections,
@@ -145,8 +141,6 @@ public sealed record CuratorVideoQueueItemDto(
 
 public sealed record CuratorQuestionBankAnalyticsDto(
 	int TotalQuestions,
-	int PublishedCount,
-	int DraftCount,
 	int InactiveCount,
 	int MediaCount,
 	int WithAudioCount,
@@ -154,22 +148,18 @@ public sealed record CuratorQuestionBankAnalyticsDto(
 	int WithImageCount,
 	int TextOnlyCount,
 	int PeriodCreatedCount,
-	int PeriodReviewedCount,
 	IReadOnlyList<CuratorQuestionTypeBreakdownDto> TypeDistribution,
-	IReadOnlyList<CuratorDraftQuestionItemDto> RecentDraftQuestions,
-	double PublishedRatePercent = 0.0,
-	double DraftRatePercent = 0.0);
+	IReadOnlyList<CuratorRecentQuestionItemDto> RecentQuestions,
+	double MediaRatePercent = 0.0);
 
 public sealed record CuratorQuestionTypeBreakdownDto(
 	Guid QuestionTypeId,
 	string Code,
 	string Name,
 	int TotalCount,
-	int PublishedCount,
-	int DraftCount,
-	double DraftPercent = 0.0);
+	double Percentage = 0.0);
 
-public sealed record CuratorDraftQuestionItemDto(
+public sealed record CuratorRecentQuestionItemDto(
 	Guid Id,
 	string QuestionTypeCode,
 	string QuestionTypeName,

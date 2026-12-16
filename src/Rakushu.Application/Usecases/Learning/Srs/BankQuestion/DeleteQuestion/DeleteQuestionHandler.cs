@@ -39,8 +39,8 @@ internal sealed class DeleteQuestionHandler : IRequestHandler<DeleteQuestionComm
 				return Result.Failure(BankQuestionErrors.NotFound);
 			}
 
-			// Nếu đã là Published và đã bị hủy kích hoạt (!IsActive) => coi như đã bị xóa rồi
-			if (question.Status == QuestionStatus.Published && !question.IsActive)
+			// Nếu đã bị hủy kích hoạt (!IsActive) => coi như đã bị xóa mềm (Archived)
+			if (!question.IsActive)
 			{
 				return Result.Failure(BankQuestionErrors.NotFound);
 			}
@@ -49,12 +49,6 @@ internal sealed class DeleteQuestionHandler : IRequestHandler<DeleteQuestionComm
 			if (deleteGuard.IsFailure)
 			{
 				return deleteGuard;
-			}
-
-			if (question.Status == QuestionStatus.Draft)
-			{
-				_bankQuestionRepository.Delete(question);
-				return Result.Success();
 			}
 
 			bool hasBeenUsed = await _bankQuestionRepository.HasBeenUsedInQuizAsync(questionId, cancellationToken);
