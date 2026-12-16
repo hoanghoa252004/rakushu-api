@@ -179,7 +179,8 @@ public sealed class QuizAttemptRepository : BaseRepository<QuizAttempt, QuizAtte
 					item.SelectedAnswer,
 					item.Question.Answers,
 					item.Question.CorrectAnswer,
-					item.Feedback)
+					item.Feedback,
+					item.Question.QuestionText)
 			})
 			.ToListAsync(cancellationToken);
 

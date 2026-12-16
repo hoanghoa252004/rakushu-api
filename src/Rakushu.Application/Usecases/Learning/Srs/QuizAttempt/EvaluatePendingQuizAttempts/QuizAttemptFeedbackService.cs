@@ -1,4 +1,6 @@
+using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Rakushu.Application.Abstractions.Infrastructure.AiService;
 using Rakushu.Application.Abstractions.Infrastructure.Clock;
@@ -17,6 +19,8 @@ public interface IQuizAttemptFeedbackService
 
 internal sealed class QuizAttemptFeedbackService : IQuizAttemptFeedbackService
 {
+	private static readonly Regex HtmlTagRegex = new(@"<[^>]+>", RegexOptions.Compiled, TimeSpan.FromMilliseconds(200));
+
 	private readonly ILogger<QuizAttemptFeedbackService> _logger;
 	private readonly IQuizContentGenerator _quizContentGenerator;
 	private readonly IQuizAttemptRepository _attemptRepository;
@@ -133,6 +137,12 @@ internal sealed class QuizAttemptFeedbackService : IQuizAttemptFeedbackService
 				string.Equals(c.Id, question?.CorrectAnswer, StringComparison.OrdinalIgnoreCase))?.Text
 				?? question?.CorrectAnswer;
 
+			var savedItem = question?.SavedItem;
+			var knowledgeMeaning = savedItem?.KnowledgeMeaning;
+			var knowledgeUnit = knowledgeMeaning?.KnowledgeUnit;
+			var questionTypeLabel = question?.BankQuestion?.QuestionType?.Name
+				?? question?.BankQuestion?.QuestionType?.Code;
+
 			return new QuizFeedbackPrompt(
 				item.QuestionId.Value,
 				savedItemId,
@@ -141,11 +151,14 @@ internal sealed class QuizAttemptFeedbackService : IQuizAttemptFeedbackService
 				incorrectAttempts,
 				previousFeedback,
 				question?.QuestionText ?? string.Empty,
-				null,
+				knowledgeUnit?.Reading,
 				selectedChoiceText,
 				correctChoiceText,
 				question?.BankQuestion?.Explanation,
-				consecutiveCorrectAttempts);
+				consecutiveCorrectAttempts,
+				knowledgeUnit?.Expression,
+				knowledgeMeaning?.Meaning,
+				questionTypeLabel);
 		}).ToList();
 
 		IReadOnlyDictionary<Guid, string> adaptiveFeedback = new Dictionary<Guid, string>();
@@ -259,7 +272,8 @@ internal sealed class QuizAttemptFeedbackService : IQuizAttemptFeedbackService
 			selectedAnswer,
 			correctAnswer,
 			feedback,
-			history.AnsweredAt);
+			history.AnsweredAt,
+			history.QuestionText);
 	}
 
 	private static string ResolveChoiceText(string? choicesSnapshot, string? optionId)
@@ -344,34 +358,123 @@ internal sealed class QuizAttemptFeedbackService : IQuizAttemptFeedbackService
 
 	private static string ResolveFallbackFeedback(QuizFeedbackPrompt prompt)
 	{
+		var wordLabel = BuildWordLabel(prompt);
+		var explanation = NormalizeSnippet(prompt.Explanation, 220);
+
 		if (prompt.IsCorrect)
 		{
-			return prompt.LearningContext switch
+			var opening = prompt.LearningContext switch
 			{
-				"CorrectAfterPriorMistakes" => "Xuất sắc! Lần trước bạn đã từng trả lời sai từ này, nhưng lần này bạn đã ghi nhớ rất chính xác!",
-				"CorrectAgain" => "Rất tốt! Bạn tiếp tục duy trì phong độ ghi nhớ chính xác từ này.",
-				"FirstCorrect" => "Chính xác! Khởi đầu rất tốt với từ vựng này.",
-				_ => "Chính xác! Bạn đã ghi nhớ đúng từ vựng này."
+				"CorrectAfterPriorMistakes" =>
+					$"Xuất sắc! Bạn đã khắc phục được nhầm lẫn trước đây với {wordLabel} và chọn đúng đáp án.",
+				"CorrectAgain" =>
+					$"Rất tốt! Bạn tiếp tục duy trì phong độ ghi nhớ chính xác {wordLabel}.",
+				"FirstCorrect" =>
+					$"Chính xác! Khởi đầu rất tốt với {wordLabel}.",
+				_ =>
+					$"Chính xác! Bạn đã ghi nhớ đúng {wordLabel}."
 			};
+
+			if (!string.IsNullOrWhiteSpace(explanation))
+			{
+				return $"{opening}\nGhi nhớ nhanh: {explanation}";
+			}
+
+			return !string.IsNullOrWhiteSpace(prompt.Meaning)
+				? $"{opening}\nCủng cố nghĩa: {prompt.Meaning}."
+				: opening;
 		}
 
-		return prompt.LearningContext switch
+		var lines = new List<string>();
+		var incorrectOpening = prompt.LearningContext switch
 		{
-			"IncorrectAfterPriorCorrect" => !string.IsNullOrWhiteSpace(prompt.CorrectAnswer)
-				? $"Tiếc quá! Lần trước bạn đã nhớ đúng từ này rồi, hãy ôn lại để không bị quên nhé! Đáp án đúng là \"{prompt.CorrectAnswer}\"."
-				: "Tiếc quá! Lần trước bạn đã nhớ đúng từ này rồi, hãy ôn tập lại để không bị quên nhé!",
-			"IncorrectAgain" => !string.IsNullOrWhiteSpace(prompt.CorrectAnswer)
-				? $"Bạn vừa nhầm lại từ này lần thứ 2, không sao cả! Hãy xem kỹ đáp án đúng \"{prompt.CorrectAnswer}\" và ghi nhớ điểm khác biệt nhé."
-				: "Bạn vừa nhầm lại từ này lần thứ 2, không sao cả! Hãy xem kỹ giải thích để nhớ chắc hơn cho lần ôn sau nhé.",
-			"RepeatedIncorrect" => !string.IsNullOrWhiteSpace(prompt.CorrectAnswer)
-				? $"Từ này có vẻ khó nhớ, bạn hãy ghi chú lại và xem kỹ giải thích để nhớ lâu hơn nhé! Đáp án đúng là \"{prompt.CorrectAnswer}\"."
-				: "Từ này có vẻ khó nhớ, bạn hãy ghi chú lại và xem kỹ giải thích để nhớ lâu hơn nhé!",
-			"FirstIncorrect" => !string.IsNullOrWhiteSpace(prompt.CorrectAnswer)
-				? $"Chưa chính xác. Đừng nản lòng, hãy xem kỹ giải thích để ghi nhớ từ này nhé! Đáp án đúng là \"{prompt.CorrectAnswer}\"."
-				: "Chưa chính xác. Đừng nản lòng, hãy xem kỹ giải thích để ghi nhớ từ này nhé!",
-			_ => !string.IsNullOrWhiteSpace(prompt.CorrectAnswer)
-				? $"Chưa chính xác. Đáp án đúng là \"{prompt.CorrectAnswer}\". Hãy chú ý ôn tập lại từ này nhé!"
-				: "Chưa chính xác. Hãy chú ý ôn tập lại từ này nhé!"
+			"IncorrectAfterPriorCorrect" =>
+				$"Tiếc quá, trước đây bạn đã từng nhớ đúng {wordLabel} nhưng lần này lại chọn nhầm.",
+			"IncorrectAgain" =>
+				$"Bạn vừa nhầm lại {wordLabel} ở lần thứ 2 — điều này khá bình thường khi mới ôn lại.",
+			"RepeatedIncorrect" =>
+				$"{wordLabel} đang là từ dễ nhầm (đã sai {prompt.PreviousIncorrectCount + 1} lần), cần ôn kỹ lại theo ngữ cảnh.",
+			"FirstIncorrect" =>
+				$"Chưa chính xác ở lần đầu gặp {wordLabel}.",
+			_ =>
+				$"Chưa chính xác với {wordLabel}."
 		};
+		lines.Add(incorrectOpening);
+
+		var hasSelected = !string.IsNullOrWhiteSpace(prompt.SelectedAnswer);
+		var hasCorrect = !string.IsNullOrWhiteSpace(prompt.CorrectAnswer);
+		if (hasSelected && hasCorrect)
+		{
+			lines.Add(
+				$"Phân tích câu hiện tại: Bạn đã chọn \"{prompt.SelectedAnswer}\", nhưng đáp án đúng phải là \"{prompt.CorrectAnswer}\"" +
+				(!string.IsNullOrWhiteSpace(explanation) ? $" vì: {explanation}" : "."));
+		}
+		else if (hasCorrect)
+		{
+			lines.Add(
+				$"Đáp án đúng là \"{prompt.CorrectAnswer}\"" +
+				(!string.IsNullOrWhiteSpace(explanation) ? $" — {explanation}" : "."));
+		}
+		else if (!string.IsNullOrWhiteSpace(explanation))
+		{
+			lines.Add($"Giải thích: {explanation}");
+		}
+
+		if (prompt.PreviousAttemptCount > 0)
+		{
+			var lastEntry = prompt.PreviousFeedbackHistory?.FirstOrDefault();
+			if (lastEntry is not null)
+			{
+				var prevContextSnippet = NormalizeSnippet(lastEntry.QuestionPrompt, 100);
+				if (!lastEntry.IsCorrect && !string.IsNullOrWhiteSpace(lastEntry.SelectedAnswer))
+				{
+					lines.Add(
+						!string.IsNullOrWhiteSpace(prevContextSnippet)
+							? $"Đối chiếu lần trước: Ở câu \"{prevContextSnippet}\", bạn từng chọn nhầm \"{lastEntry.SelectedAnswer}\" thay vì \"{lastEntry.CorrectAnswer}\"."
+							: $"Đối chiếu lần trước: Bạn từng chọn nhầm \"{lastEntry.SelectedAnswer}\" thay vì \"{lastEntry.CorrectAnswer}\".");
+				}
+				else if (lastEntry.IsCorrect && !string.IsNullOrWhiteSpace(lastEntry.CorrectAnswer))
+				{
+					lines.Add(
+						!string.IsNullOrWhiteSpace(prevContextSnippet)
+							? $"Đối chiếu lần trước: Bạn từng làm đúng câu \"{prevContextSnippet}\" với đáp án \"{lastEntry.CorrectAnswer}\"."
+							: $"Đối chiếu lần trước: Bạn từng trả lời đúng \"{lastEntry.CorrectAnswer}\".");
+				}
+			}
+		}
+
+		var advice = !string.IsNullOrWhiteSpace(prompt.Meaning)
+			? $"Lời khuyên: Hãy đọc lại câu ví dụ, gắn {wordLabel} với nghĩa \"{prompt.Meaning}\" và tự đặt 1 câu ngắn để nhớ lâu hơn."
+			: $"Lời khuyên: Hãy xem lại câu ngữ cảnh bên dưới và đối chiếu mặt chữ/âm đọc của {wordLabel} trước khi ôn lại.";
+		lines.Add(advice);
+
+		return string.Join("\n", lines);
+	}
+
+	private static string BuildWordLabel(QuizFeedbackPrompt prompt)
+	{
+		if (!string.IsNullOrWhiteSpace(prompt.Expression))
+		{
+			return !string.IsNullOrWhiteSpace(prompt.Reading) &&
+				!string.Equals(prompt.Expression, prompt.Reading, StringComparison.Ordinal)
+				? $"「{prompt.Expression}」({prompt.Reading})"
+				: $"「{prompt.Expression}」";
+		}
+
+		return "từ vựng này";
+	}
+
+	private static string? NormalizeSnippet(string? text, int maxLength)
+	{
+		if (string.IsNullOrWhiteSpace(text))
+			return null;
+
+		var withoutHtml = HtmlTagRegex.Replace(text, " ");
+		var decoded = WebUtility.HtmlDecode(withoutHtml);
+		var compact = string.Join(" ", decoded.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+		if (compact.Length <= maxLength)
+			return compact;
+
+		return compact[..maxLength].TrimEnd() + "...";
 	}
 }
