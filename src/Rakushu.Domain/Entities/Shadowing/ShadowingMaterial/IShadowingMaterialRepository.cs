@@ -13,6 +13,7 @@ public interface IShadowingMaterialRepository : IBaseRepository<ShadowingMateria
 	TranscriptSegmentId startSegmentId,
 	TranscriptSegmentId endSegmentId,
 	IReadOnlyCollection<SpeakerId> speakerIds,
+	UserId createdById,
 	ShadowingMaterialId? excludeMaterialId,
 	CancellationToken cancellationToken);
 

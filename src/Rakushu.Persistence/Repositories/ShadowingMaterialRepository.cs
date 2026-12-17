@@ -18,6 +18,7 @@ public sealed class ShadowingMaterialRepository
 	TranscriptSegmentId startSegmentId,
 	TranscriptSegmentId endSegmentId,
 	IReadOnlyCollection<SpeakerId> speakerIds,
+	UserId createdById,
 	ShadowingMaterialId? excludeMaterialId,
 	CancellationToken cancellationToken)
 	{
@@ -30,6 +31,7 @@ public sealed class ShadowingMaterialRepository
 			.Where(x =>
 				x.StartTranscriptSegmentId == startSegmentId &&
 				x.EndTranscriptSegmentId == endSegmentId &&
+				x.CreatedById == createdById &&
 				(excludeMaterialId == null || x.Id != excludeMaterialId))
 			.Select(x => new
 			{

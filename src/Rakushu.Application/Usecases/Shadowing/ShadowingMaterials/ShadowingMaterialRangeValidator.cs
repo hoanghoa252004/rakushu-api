@@ -1,4 +1,5 @@
 using Rakushu.Domain.Common.Results;
+using Rakushu.Domain.Entities.Identity.User;
 using Rakushu.Domain.Entities.Material.Transcript.TranscriptSegment;
 using Rakushu.Domain.Entities.Material.Transcript.TranscriptSpeaker;
 using Rakushu.Domain.Entities.Material.Video;
@@ -17,6 +18,7 @@ internal static class ShadowingMaterialRangeValidator
 		Guid startSegmentId,
 		Guid endSegmentId,
 		IReadOnlyCollection<Guid> speakerIds,
+		UserId createdById,
 		ShadowingMaterialId? excludeMaterialId,
 		CancellationToken ct)
 	{
@@ -72,6 +74,7 @@ internal static class ShadowingMaterialRangeValidator
 				start.Id,
 				end.Id,
 				ordered,
+				createdById,
 				excludeMaterialId,
 				ct))
 		{

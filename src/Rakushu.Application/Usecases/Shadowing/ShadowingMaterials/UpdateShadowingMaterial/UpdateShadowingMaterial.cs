@@ -79,7 +79,7 @@ internal sealed class UpdateShadowingMaterialHandler(
 
 			var speakers = await ShadowingMaterialRangeValidator.ValidateAsync(
 				repository, material.VideoId, request.StartTranscriptSegmentId, request.EndTranscriptSegmentId,
-				request.SpeakerIds, material.Id, cancellationToken);
+				request.SpeakerIds, material.CreatedById, material.Id, cancellationToken);
 			if (speakers.IsFailure)
 				return Result.Failure(speakers.Error);
 
