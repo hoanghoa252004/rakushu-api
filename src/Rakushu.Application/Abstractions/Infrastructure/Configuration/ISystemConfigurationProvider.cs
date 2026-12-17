@@ -12,6 +12,7 @@ public interface ISystemConfigurationProvider
 
 	Task<string> GetStringAsync(SystemConfigurationKey key, CancellationToken cancellationToken = default);
 	Task<int> GetIntAsync(SystemConfigurationKey key, CancellationToken cancellationToken = default);
+	Task<int> GetIntOrDefaultAsync(SystemConfigurationKey key, int defaultValue, CancellationToken cancellationToken = default);
 	Task<bool> GetBoolAsync(SystemConfigurationKey key, CancellationToken cancellationToken = default);
 	Task<decimal> GetDecimalAsync(SystemConfigurationKey key, CancellationToken cancellationToken = default);
 }

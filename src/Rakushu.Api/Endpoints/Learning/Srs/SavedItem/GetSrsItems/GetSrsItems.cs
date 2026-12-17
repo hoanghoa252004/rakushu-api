@@ -31,6 +31,7 @@ internal sealed class GetSrsItems : IEndpoint
 				[FromQuery] string? dueDate,
 				[FromQuery] string? timeZone,
 				[FromQuery] bool? isActive,
+				[FromQuery] Guid? collectionId,
 				ISender sender,
 				CancellationToken cancellationToken) =>
 			{
@@ -47,13 +48,14 @@ internal sealed class GetSrsItems : IEndpoint
 					search,
 					dueDate,
 					timeZone,
-					isActive);
+					isActive,
+					collectionId);
 				var result = await sender.Send(query, cancellationToken);
 				return result.MatchOk();
 			})
 			.WithName("GetSrsItems")
 			.WithSummary("Learner")
-			.WithDescription("Returns paginated saved vocabulary items with word details, SM-2 metrics, isMastered flag, JLPT level, knowledge type, and maturity status. Supports server-side filtering by filter, level/jlptLevel, knowledgeType, status, search, dueDate (yyyy-MM-dd), timeZone, and isActive, plus sorting and pagination (page, pageSize).")
+			.WithDescription("Returns paginated saved vocabulary items with word details, SM-2 metrics, isMastered flag, JLPT level, knowledge type, collection metadata, and maturity status. Supports server-side filtering by filter, level/jlptLevel, knowledgeType, collectionId, status, search, dueDate (yyyy-MM-dd), timeZone, and isActive, plus sorting and pagination (page, pageSize).")
 			.RequireAuthorization(policy => policy.RequireRole(RoleCodes.Learner))
 			.Produces<PaginatedList<SavedItemSummaryDto>>(StatusCodes.Status200OK)
 			.ProducesProblem(StatusCodes.Status401Unauthorized)

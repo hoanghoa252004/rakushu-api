@@ -21,7 +21,7 @@ internal sealed class CreateFlashcardSession : IEndpoint
 				ISender sender,
 				CancellationToken cancellationToken) =>
 			{
-				var command = new CreateFlashcardSessionCommand(dto.ItemIds, dto.DiscardActive);
+				var command = new CreateFlashcardSessionCommand(dto.ItemIds, dto.DiscardActive, dto.TimeZone);
 
 				var result = await sender.Send(command, cancellationToken);
 				return result.MatchCreated("GetFlashcardSession", r => new { sessionId = r.SessionId });
@@ -42,4 +42,5 @@ internal sealed class CreateFlashcardSession : IEndpoint
 
 internal sealed record CreateFlashcardSessionRequestDto(
 	IReadOnlyList<Guid> ItemIds,
-	bool DiscardActive = false);
+	bool DiscardActive = false,
+	string? TimeZone = null);

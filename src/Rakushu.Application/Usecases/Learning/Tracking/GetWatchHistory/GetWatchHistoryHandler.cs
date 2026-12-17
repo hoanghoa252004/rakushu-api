@@ -107,7 +107,12 @@ internal sealed class GetWatchHistoryHandler
 				.OrderBy(s => s.Sequence)
 				.ToList() ?? [];
 
-			var unitDtos = new List<WatchHistoryLearningUnitDto>();
+			var rawOccurrences = new List<(
+				Domain.Entities.Knowledge.KnowledgeMeaning.KnowledgeMeaning Meaning,
+				Domain.Entities.Knowledge.KnowledgeUnit.KnowledgeUnit Unit,
+				int Sequence,
+				WatchHistoryLearningUnitOccurrenceDto Occurrence)>();
+
 			foreach (var seg in rawSegments)
 			{
 				double segStart = Math.Round(seg.StartTime.TotalSeconds, 2);
@@ -132,26 +137,64 @@ internal sealed class GetWatchHistoryHandler
 						? encRecord!.RawPlaybackCount
 						: encounterCount;
 
-					bool isSaved = savedItemByMeaningId.TryGetValue(km.Id, out var savedItemId);
-
-					unitDtos.Add(new WatchHistoryLearningUnitDto(
-						lu.Id.Value,
-						km.Id.Value,
-						ku.Expression,
-						ku.Reading,
-						km.Meaning,
-						ku.ProficiencyLevel?.Code ?? "N3",
-						ku.KnowledgeType.ToString(),
-						segStart,
-						segEnd,
-						seg.Text,
-						isEncountered,
-						encounterCount,
-						rawPlaybackCount,
-						isSaved,
-						isSaved ? savedItemId : null));
+					rawOccurrences.Add((
+						km,
+						ku,
+						seg.Sequence,
+						new WatchHistoryLearningUnitOccurrenceDto(
+							lu.Id.Value,
+							segStart,
+							segEnd,
+							seg.Text,
+							isEncountered,
+							encounterCount,
+							rawPlaybackCount)));
 				}
 			}
+
+			var unitDtos = rawOccurrences
+				.GroupBy(x => x.Meaning.Id)
+				.Select(group =>
+				{
+					var orderedEntries = group
+						.OrderBy(x => x.Occurrence.StartTime)
+						.ThenBy(x => x.Occurrence.EndTime)
+						.ThenBy(x => x.Sequence)
+						.ToList();
+					var firstEntry = orderedEntries[0];
+					var orderedOccurrences = orderedEntries
+						.Select(x => x.Occurrence)
+						.ToList();
+
+					bool isEncountered = orderedOccurrences.Any(o => o.IsEncountered);
+					int encounteredOccurrenceCount = orderedOccurrences.Count(o => o.IsEncountered);
+					int totalEncounterCount = orderedOccurrences.Sum(o => o.EncounterCount);
+					int totalRawPlaybackCount = orderedOccurrences.Sum(o => o.RawPlaybackCount);
+					bool isSaved = savedItemByMeaningId.TryGetValue(firstEntry.Meaning.Id, out var savedItemId);
+
+					return new WatchHistoryLearningUnitDto(
+						firstEntry.Occurrence.LearningUnitId,
+						firstEntry.Meaning.Id.Value,
+						firstEntry.Unit.Expression,
+						firstEntry.Unit.Reading,
+						firstEntry.Meaning.Meaning,
+						firstEntry.Unit.ProficiencyLevel?.Code ?? "N3",
+						firstEntry.Unit.KnowledgeType.ToString(),
+						firstEntry.Occurrence.StartTime,
+						firstEntry.Occurrence.EndTime,
+						firstEntry.Occurrence.CueText,
+						isEncountered,
+						totalEncounterCount,
+						totalRawPlaybackCount,
+						isSaved,
+						isSaved ? savedItemId : null,
+						orderedOccurrences.Count,
+						encounteredOccurrenceCount,
+						orderedOccurrences);
+				})
+				.OrderBy(u => u.StartTime)
+				.ThenBy(u => u.EndTime)
+				.ToList();
 
 			int totalUnitsCount = unitDtos.Count;
 			int encounteredUnitsCount = unitDtos.Count(u => u.IsEncountered);

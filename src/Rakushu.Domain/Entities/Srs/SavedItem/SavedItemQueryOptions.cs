@@ -14,4 +14,5 @@ public sealed record SavedItemQueryOptions(
 	DateTimeOffset? DueFromUtc = null,
 	DateTimeOffset? DueBeforeUtc = null,
 	DateTimeOffset? EndOfTodayUtc = null,
-	DateTimeOffset? NowUtc = null);
+	DateTimeOffset? NowUtc = null,
+	Guid? CollectionId = null);

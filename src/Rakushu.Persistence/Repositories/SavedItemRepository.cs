@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Rakushu.Domain.Entities.Identity.User;
+using Rakushu.Domain.Entities.Knowledge.KnowledgeCollection;
 using Rakushu.Domain.Entities.Knowledge.KnowledgeMeaning;
 using Rakushu.Domain.Entities.Knowledge.KnowledgeUnit;
 using Rakushu.Domain.Entities.Srs.SavedItem;
@@ -199,6 +200,8 @@ internal sealed class SavedItemRepository : BaseRepository<SavedItem, SavedItemI
 				&& si.Schedule != null
 				&& si.Schedule.DueAt <= now)
 			.OrderBy(si => si.Schedule!.DueAt)
+			.ThenBy(si => si.SavedAt)
+			.ThenBy(si => si.Id)
 			.Take(limit)
 			.ToListAsync(cancellationToken);
 	}
@@ -332,6 +335,9 @@ internal sealed class SavedItemRepository : BaseRepository<SavedItem, SavedItemI
 			.Include(si => si.KnowledgeMeaning)
 				.ThenInclude(km => km.KnowledgeUnit)
 					.ThenInclude(ku => ku.ProficiencyLevel)
+			.Include(si => si.KnowledgeMeaning)
+				.ThenInclude(km => km.KnowledgeUnit)
+					.ThenInclude(ku => ku.KnowledgeCollection)
 			.Where(si => si.UserId == userId);
 
 		bool targetIsActive = options.IsActive
@@ -355,6 +361,12 @@ internal sealed class SavedItemRepository : BaseRepository<SavedItem, SavedItemI
 			&& Enum.TryParse<KnowledgeUnitType>(options.KnowledgeType.Trim(), ignoreCase: true, out var knowledgeType))
 		{
 			query = query.Where(si => si.KnowledgeMeaning.KnowledgeUnit.KnowledgeType == knowledgeType);
+		}
+
+		if (options.CollectionId.HasValue && options.CollectionId.Value != Guid.Empty)
+		{
+			var targetCollectionId = KnowledgeCollectionId.From(options.CollectionId.Value);
+			query = query.Where(si => si.KnowledgeMeaning.KnowledgeUnit.KnowledgeCollectionId == targetCollectionId);
 		}
 
 		if (!string.IsNullOrWhiteSpace(options.Search))
@@ -479,5 +491,38 @@ internal sealed class SavedItemRepository : BaseRepository<SavedItem, SavedItemI
 			.AsSplitQuery()
 			.Where(si => si.UserId == userId && si.IsActive && meaningIds.Contains(si.KnowledgeMeaningId))
 			.ToListAsync(cancellationToken);
+	}
+
+	public async Task<int> CountEligibleOverdueItemsAsync(
+		UserId userId,
+		DateTimeOffset startOfTodayUtc,
+		CancellationToken cancellationToken = default)
+	{
+		return await _context.SavedItems
+			.AsNoTracking()
+			.Where(si =>
+				si.UserId == userId &&
+				si.IsActive &&
+				si.KnowledgeMeaning.IsActive &&
+				si.KnowledgeMeaning.KnowledgeUnit.IsActive &&
+				si.Schedule != null &&
+				si.Schedule.DueAt < startOfTodayUtc)
+			.CountAsync(cancellationToken);
+	}
+
+	public async Task<int> CountSavedItemsInRangeAsync(
+		UserId userId,
+		DateTimeOffset fromUtc,
+		DateTimeOffset toUtc,
+		CancellationToken cancellationToken = default)
+	{
+		return await _context.SavedItems
+			.AsNoTracking()
+			.Where(si =>
+				si.UserId == userId &&
+				si.IsActive &&
+				si.SavedAt >= fromUtc &&
+				si.SavedAt < toUtc)
+			.CountAsync(cancellationToken);
 	}
 }

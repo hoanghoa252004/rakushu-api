@@ -30,6 +30,15 @@ public sealed record VideoWatchProgressDto(
 	IReadOnlyList<double[]> WatchedIntervals,
 	IReadOnlyList<Guid> EncounteredLearningUnitIds);
 
+public sealed record WatchHistoryLearningUnitOccurrenceDto(
+	Guid LearningUnitId,
+	double StartTime,
+	double EndTime,
+	string CueText,
+	bool IsEncountered,
+	int EncounterCount,
+	int RawPlaybackCount);
+
 public sealed record WatchHistoryLearningUnitDto(
 	Guid Id,
 	Guid KnowledgeMeaningId,
@@ -45,7 +54,10 @@ public sealed record WatchHistoryLearningUnitDto(
 	int EncounterCount,
 	int RawPlaybackCount,
 	bool IsSavedToFlashcard,
-	Guid? SavedItemId = null);
+	Guid? SavedItemId = null,
+	int OccurrenceCount = 1,
+	int EncounteredOccurrenceCount = 0,
+	IReadOnlyList<WatchHistoryLearningUnitOccurrenceDto>? Occurrences = null);
 
 public sealed record WatchedVideoHistoryItemDto(
 	Guid VideoId,

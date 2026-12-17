@@ -74,4 +74,5 @@ public sealed record QuizItemFeedbackHistory(
 	string? SelectedAnswer,
 	string? ChoicesSnapshot,
 	string? CorrectAnswerSnapshot,
-	string? FeedbackSnapshot);
+	string? FeedbackSnapshot,
+	string? QuestionText = null);

@@ -81,7 +81,8 @@ internal sealed class GetSrsItemsHandler : IRequestHandler<GetSrsItemsQuery, Res
 			DueFromUtc: dueFromUtc,
 			DueBeforeUtc: dueBeforeUtc,
 			EndOfTodayUtc: todayEndUtc,
-			NowUtc: utcNow);
+			NowUtc: utcNow,
+			CollectionId: request.CollectionId);
 
 		int totalCount = await _savedItemRepository.CountUserItemsAsync(
 			userId,
@@ -127,8 +128,10 @@ internal sealed class GetSrsItemsHandler : IRequestHandler<GetSrsItemsQuery, Res
 
 			var recentEncounters = encounterCounts.GetValueOrDefault(si.KnowledgeMeaningId, 0);
 
-			var jlptLevel = si.KnowledgeMeaning?.KnowledgeUnit?.ProficiencyLevel?.Code;
-			var knowledgeType = si.KnowledgeMeaning?.KnowledgeUnit?.KnowledgeType.ToString();
+			var knowledgeUnit = si.KnowledgeMeaning?.KnowledgeUnit;
+			var jlptLevel = knowledgeUnit?.ProficiencyLevel?.Code;
+			var knowledgeType = knowledgeUnit?.KnowledgeType.ToString();
+			var knowledgeCollection = knowledgeUnit?.KnowledgeCollection;
 			var status = ResolveMaturityStatus(si.IsActive, latestDetail?.IntervalDays);
 			bool isMastered = (latestDetail?.IntervalDays >= MasteredIntervalDays)
 				|| string.Equals(status, "mastered", StringComparison.OrdinalIgnoreCase);
@@ -152,7 +155,10 @@ internal sealed class GetSrsItemsHandler : IRequestHandler<GetSrsItemsQuery, Res
 				knowledgeType,
 				status,
 				isMastered,
-				si.IsKnowledgeUnitActive);
+				si.IsKnowledgeUnitActive,
+				knowledgeCollection?.Id.Value,
+				knowledgeCollection?.Code,
+				knowledgeCollection?.Name);
 		}).ToList();
 
 		return Result.Success(PaginatedList<SavedItemSummaryDto>.Create(

@@ -7,4 +7,5 @@ namespace Rakushu.Application.Usecases.Learning.Srs.QuizAttempt.CreateQuizAttemp
 public sealed record CreateQuizAttemptCommand(
 	IReadOnlyList<Guid> ItemIds,
 	string? Mode = null,
-	bool DiscardActive = false) : IRequest<Result<CreateQuizAttemptResultDto>>;
+	bool DiscardActive = false,
+	string? TimeZone = null) : IRequest<Result<CreateQuizAttemptResultDto>>;

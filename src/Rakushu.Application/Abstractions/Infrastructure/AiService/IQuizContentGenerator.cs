@@ -19,7 +19,10 @@ public sealed record QuizFeedbackPrompt(
 	string? SelectedAnswer = null,
 	string? CorrectAnswer = null,
 	string? Explanation = null,
-	int? PreviousConsecutiveCorrectCount = null)
+	int? PreviousConsecutiveCorrectCount = null,
+	string? Expression = null,
+	string? Meaning = null,
+	string? QuestionType = null)
 {
 	public string LearningContext
 	{
@@ -62,4 +65,5 @@ public sealed record QuizFeedbackHistoryEntry(
 	string SelectedAnswer,
 	string CorrectAnswer,
 	string FeedbackGiven,
-	DateTimeOffset AnsweredAt);
+	DateTimeOffset AnsweredAt,
+	string? QuestionPrompt = null);

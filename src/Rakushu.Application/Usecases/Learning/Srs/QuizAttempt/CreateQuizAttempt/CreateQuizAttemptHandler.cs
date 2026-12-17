@@ -2,6 +2,7 @@ using System.Text.Json;
 using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Authentication;
 using Rakushu.Application.Abstractions.Infrastructure.Clock;
+using Rakushu.Application.Abstractions.Infrastructure.Configuration;
 using Rakushu.Application.Usecases.Learning.Srs;
 using Rakushu.Domain.Common.Contract;
 using Rakushu.Domain.Common.Results;
@@ -45,6 +46,7 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 	private readonly ISystemClock _systemClock;
 	private readonly IUnitOfWork _unitOfWork;
 	private readonly ISubscriptionUsageGuard _subscriptionUsageGuard;
+	private readonly ISystemConfigurationProvider? _configurationProvider;
 
 	public CreateQuizAttemptHandler(
 		ISavedItemRepository savedItemRepository,
@@ -59,7 +61,8 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 		ICurrentUserContext currentUserContext,
 		ISystemClock systemClock,
 		IUnitOfWork unitOfWork,
-		ISubscriptionUsageGuard subscriptionUsageGuard)
+		ISubscriptionUsageGuard subscriptionUsageGuard,
+		ISystemConfigurationProvider? configurationProvider = null)
 	{
 		_savedItemRepository = savedItemRepository;
 		_bankQuestionRepository = bankQuestionRepository;
@@ -74,6 +77,7 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 		_systemClock = systemClock;
 		_unitOfWork = unitOfWork;
 		_subscriptionUsageGuard = subscriptionUsageGuard;
+		_configurationProvider = configurationProvider;
 	}
 
 	public async Task<Result<CreateQuizAttemptResultDto>> Handle(
@@ -131,6 +135,38 @@ internal sealed class CreateQuizAttemptHandler : IRequestHandler<CreateQuizAttem
 			{
 				return Result.Failure<CreateQuizAttemptResultDto>(
 					QuizErrors.InactiveKnowledgeUnits(inactiveItems.Select(i => i.Expression)));
+			}
+
+			var limits = await SrsOperationalPolicy.GetLimitsAsync(_configurationProvider, cancellationToken);
+			if (limits.MaxItemsPerSession > 0 && items.Count > limits.MaxItemsPerSession)
+			{
+				return Result.Failure<CreateQuizAttemptResultDto>(
+					QuizErrors.MaxItemsPerSessionExceeded(limits.MaxItemsPerSession, items.Count));
+			}
+
+			var (todayStartUtc, _) = SrsOperationalPolicy.GetLocalTodayUtcBounds(now, request.TimeZone);
+			var totalEligibleOverdue = await _savedItemRepository.CountEligibleOverdueItemsAsync(
+				userId,
+				todayStartUtc,
+				cancellationToken);
+			var requiredOverdueCount = SrsOperationalPolicy.CalculateMandatoryOverdueCount(
+				limits.MaxItemsPerSession,
+				totalEligibleOverdue);
+			if (requiredOverdueCount > 0)
+			{
+				var requiredOverdueItems = await _savedItemRepository.GetDueItemsAsync(
+					userId,
+					todayStartUtc.AddTicks(-1),
+					requiredOverdueCount,
+					cancellationToken);
+				var missingRequiredIds = SrsOperationalPolicy.GetMissingMandatoryOverdueItemIds(
+					items.Select(i => i.Id.Value),
+					requiredOverdueItems.Select(i => i.Id.Value));
+				if (missingRequiredIds.Count > 0)
+				{
+					return Result.Failure<CreateQuizAttemptResultDto>(
+						QuizErrors.OverdueItemsRequired(requiredOverdueItems.Count, missingRequiredIds.Count, totalEligibleOverdue));
+				}
 			}
 
 			var meaningIds = items.Select(i => i.KnowledgeMeaningId).Distinct().ToList();

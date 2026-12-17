@@ -10,4 +10,8 @@ public sealed record SrsDashboardMetricsDto(
 	int TotalReviewsLast30Days,
 	int LeechCount,
 	double MasteryRate,
-	int MasteredWordsCount);
+	int MasteredWordsCount,
+	int MaxItemsPerSession = SrsOperationalPolicy.DefaultMaxItemsPerSession,
+	int MaxDailySavedItems = SrsOperationalPolicy.DefaultMaxDailySavedItems,
+	int TodaySavedCount = 0,
+	int MaxOverdueItemsBeforeSaveBlock = SrsOperationalPolicy.DefaultMaxOverdueItemsBeforeSaveBlock);

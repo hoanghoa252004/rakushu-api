@@ -79,9 +79,9 @@ internal sealed class GetShadowingSessionMaterialEndpoint : IEndpoint
 				return result.MatchOk();
 			})
 			.WithName("GetShadowingSessionMaterial")
-			.WithSummary("Learner")
-			.WithDescription("Gets the material of a session with paged role lines. Only members of the session can access it.")
-			.RequireAuthorization(policy => policy.RequireRole(RoleCodes.Learner))
+			.WithSummary("Learner (member), Curator, Admin")
+			.WithDescription("Gets the material of a session with paged role lines. Accessible by session members, LinguisticCurator, and SystemAdministrator.")
+			.RequireAuthorization(policy => policy.RequireRole(RoleCodes.Learner, RoleCodes.LinguisticCurator, RoleCodes.SystemAdministrator))
 			.Produces<Rakushu.Application.Usecases.Shadowing.ShadowingMaterials.ShadowingMaterialDto>(StatusCodes.Status200OK)
 			.ProducesValidationProblem(StatusCodes.Status400BadRequest)
 			.ProducesProblem(StatusCodes.Status404NotFound)

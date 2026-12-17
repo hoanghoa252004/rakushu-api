@@ -1,6 +1,7 @@
 using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Authentication;
 using Rakushu.Application.Abstractions.Infrastructure.Clock;
+using Rakushu.Application.Abstractions.Infrastructure.Configuration;
 using Rakushu.Application.Common.Time;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Identity.User;
@@ -13,15 +14,18 @@ internal sealed class GetSrsDashboardMetricsHandler : IRequestHandler<GetSrsDash
 	private readonly ISavedItemRepository _savedItemRepository;
 	private readonly ICurrentUserContext _currentUserContext;
 	private readonly ISystemClock _systemClock;
+	private readonly ISystemConfigurationProvider? _configurationProvider;
 
 	public GetSrsDashboardMetricsHandler(
 		ISavedItemRepository savedItemRepository,
 		ICurrentUserContext currentUserContext,
-		ISystemClock systemClock)
+		ISystemClock systemClock,
+		ISystemConfigurationProvider? configurationProvider = null)
 	{
 		_savedItemRepository = savedItemRepository;
 		_currentUserContext = currentUserContext;
 		_systemClock = systemClock;
+		_configurationProvider = configurationProvider;
 	}
 
 	public async Task<Result<SrsDashboardMetricsDto>> Handle(
@@ -46,6 +50,13 @@ internal sealed class GetSrsDashboardMetricsHandler : IRequestHandler<GetSrsDash
 			todayEndUtc,
 			cancellationToken);
 
+		var limits = await SrsOperationalPolicy.GetLimitsAsync(_configurationProvider, cancellationToken);
+		var todaySavedCount = await _savedItemRepository.CountSavedItemsInRangeAsync(
+			userId,
+			todayStartUtc,
+			todayEndUtc,
+			cancellationToken);
+
 		var dto = new SrsDashboardMetricsDto(
 			metrics.TotalDueCount,
 			metrics.DueTodayCount,
@@ -56,7 +67,11 @@ internal sealed class GetSrsDashboardMetricsHandler : IRequestHandler<GetSrsDash
 			metrics.TotalReviewsLast30Days,
 			metrics.LeechCount,
 			metrics.MasteryRate,
-			metrics.MasteredWordsCount);
+			metrics.MasteredWordsCount,
+			limits.MaxItemsPerSession,
+			limits.MaxDailySavedItems,
+			todaySavedCount,
+			limits.MaxOverdueItemsBeforeSaveBlock);
 
 		return Result.Success(dto);
 	}
