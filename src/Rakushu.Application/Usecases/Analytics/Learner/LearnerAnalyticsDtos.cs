@@ -56,7 +56,11 @@ public sealed record LearnerKnowledgeCoverageDto(
 	IReadOnlyList<KnowledgeTypeCoverageDto> ByKnowledgeType,
 	IReadOnlyList<KnowledgeMatrixCellDto> Matrix,
 	int UnclassifiedSaved = 0,
-	int UnclassifiedMastered = 0);
+	int UnclassifiedMastered = 0,
+	string Scope = "ALL_TIME",
+	int TotalSaved = 0,
+	int TotalMastered = 0,
+	double OverallMasteryRate = 0.0);
 
 public sealed record QuizModeSummaryDto(
 	string Mode,
@@ -201,7 +205,10 @@ public sealed record LearnerDashboardDto(
 	double LeechRatePercent = 0.0,
 	double AssessmentCompletionRate = 0.0,
 	string BestPerformingSkill = "",
-	string RetentionStatusLabel = "Khá");
+	string RetentionStatusLabel = "Khá",
+	string? TimeZone = null,
+	DateTimeOffset? WindowStartUtc = null,
+	DateTimeOffset? WindowEndUtc = null);
 
 // ============================================================================
 // 3. QUIZ DIAGNOSTICS DETAIL (/api/analytics/learner/quiz-diagnostics)
@@ -233,4 +240,12 @@ public sealed record QuestionTypeDetailResponseDto(
 	IReadOnlyList<QuestionTypeSummaryDto> TypesOverview,
 	IReadOnlyDictionary<string, IReadOnlyList<QuestionTypeWordEvidenceDto>> WordsByType,
 	IReadOnlyList<QuestionTypeWordEvidenceDto> SelectedTypeWords,
-	string? DefaultSelectedWeakestTypeId = null);
+	string? DefaultSelectedWeakestTypeId = null,
+	int? PeriodDays = null,
+	string? TimeZone = null,
+	DateTimeOffset? WindowStartUtc = null,
+	DateTimeOffset? WindowEndUtc = null,
+	IReadOnlyList<QuestionTypeWordEvidenceDto>? TopWrongWords = null,
+	int TopWrongWordsTotalCount = 0,
+	bool TopWrongWordsHasMore = false,
+	int TopWrongWordsLimit = 20);

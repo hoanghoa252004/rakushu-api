@@ -341,6 +341,10 @@ internal sealed partial class LearnerAnalyticsQueryService
 			byType,
 			matrix,
 			stats.UnclassifiedSaved,
-			stats.UnclassifiedMastered);
+			stats.UnclassifiedMastered,
+			stats.Scope,
+			stats.TotalSaved,
+			stats.TotalMastered,
+			stats.OverallMasteryRate);
 	}
 }

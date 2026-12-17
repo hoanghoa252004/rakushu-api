@@ -42,10 +42,16 @@ internal sealed partial class LearnerAnalyticsQueryService
 		UserId userId,
 		int? days,
 		string? questionTypeCode,
+		TimeZoneInfo timeZone,
+		int limit,
 		DateTimeOffset utcNow,
 		CancellationToken cancellationToken = default)
 	{
-		DateTimeOffset? cutoffUtc = days.HasValue ? utcNow.AddDays(-days.Value) : null;
+		var window = days.HasValue
+			? AnalyticsTimeZoneHelper.GetRollingCalendarDayWindow(days.Value, timeZone, null, utcNow)
+			: null;
+		string canonicalTz = window?.TimeZoneId ?? AnalyticsTimeZoneHelper.ResolveCanonicalTimeZoneId(null, timeZone);
+		DateTimeOffset? cutoffUtc = window?.WindowStartUtc;
 		var (questionTypes, items) = await LoadQuizDiagnosticRawDataAsync(userId, cutoffUtc, cancellationToken);
 
 		var summaries = BuildQuestionTypeSummaries(questionTypes, items);
@@ -54,10 +60,13 @@ internal sealed partial class LearnerAnalyticsQueryService
 		var weakest = summaries.FirstOrDefault(s => s.IsWeakest) ?? summaries.FirstOrDefault();
 		string? defaultSelectedWeakestTypeId = weakest?.Code;
 
+		string? normalizedCode = !string.IsNullOrWhiteSpace(questionTypeCode)
+			? questionTypeCode.Trim().ToUpperInvariant()
+			: null;
+
 		IReadOnlyList<QuestionTypeWordEvidenceDto> selectedWords = [];
-		if (!string.IsNullOrWhiteSpace(questionTypeCode))
+		if (normalizedCode is not null)
 		{
-			var normalizedCode = questionTypeCode.Trim().ToUpperInvariant();
 			selectedWords = wordsByType.GetValueOrDefault(normalizedCode, []);
 		}
 		else if (weakest is not null)
@@ -65,11 +74,24 @@ internal sealed partial class LearnerAnalyticsQueryService
 			selectedWords = wordsByType.GetValueOrDefault(weakest.Code, []);
 		}
 
+		int normalizedLimit = limit is 5 or 10 or 20 ? limit : 20;
+		var allWrongWords = BuildTopWrongWordsList(items, normalizedCode);
+		int totalWrongWords = allWrongWords.Count;
+		var topWrongWords = allWrongWords.Take(normalizedLimit).ToList();
+
 		return new QuestionTypeDetailResponseDto(
 			summaries,
 			wordsByType,
 			selectedWords,
-			defaultSelectedWeakestTypeId);
+			defaultSelectedWeakestTypeId,
+			days,
+			canonicalTz,
+			window?.WindowStartUtc,
+			utcNow,
+			topWrongWords,
+			totalWrongWords,
+			totalWrongWords > topWrongWords.Count,
+			normalizedLimit);
 	}
 
 	private async Task<LearnerPracticePerformanceDto> GetPracticePerformanceSectionAsync(
@@ -79,7 +101,7 @@ internal sealed partial class LearnerAnalyticsQueryService
 		DateTimeOffset utcNow,
 		CancellationToken cancellationToken)
 	{
-		var cutoffUtc = utcNow.AddDays(-days);
+		var cutoffUtc = AnalyticsTimeZoneHelper.GetRollingCalendarDayWindow(days, timeZone, null, utcNow).WindowStartUtc;
 
 		// 1. Finished QuizAttempts in period for summary & daily trend.
 		var attempts = await _context.QuizAttempts
@@ -304,13 +326,18 @@ internal sealed partial class LearnerAnalyticsQueryService
 				x.Accuracy,
 				x.AvgSec,
 				weakestCode is not null && string.Equals(x.Code, weakestCode, StringComparison.OrdinalIgnoreCase),
-				ResolvePerformanceTier(x.Accuracy),
-				x.AvgSec > x.ExpectedDurationSeconds))
+				ResolvePerformanceTier(x.Total, x.Accuracy),
+				x.Total > 0 && x.ExpectedDurationSeconds > 0 && x.AvgSec > x.ExpectedDurationSeconds))
 			.ToList();
 	}
 
-	private static string ResolvePerformanceTier(double accuracyRate)
+	private static string ResolvePerformanceTier(int answeredCount, double accuracyRate)
 	{
+		if (answeredCount <= 0)
+		{
+			return "NO_DATA";
+		}
+
 		if (accuracyRate >= 90.0)
 		{
 			return "EXCELLENT";
@@ -363,11 +390,49 @@ internal sealed partial class LearnerAnalyticsQueryService
 				.OrderByDescending(w => w.WrongCount)
 				.ThenByDescending(w => w.AvgTimeSeconds)
 				.ThenBy(w => w.Expression, StringComparer.Ordinal)
+				.ThenBy(w => w.SavedItemId)
 				.ToList();
 
 			result[code] = words;
 		}
 
 		return result;
+	}
+
+	private static IReadOnlyList<QuestionTypeWordEvidenceDto> BuildTopWrongWordsList(
+		IReadOnlyList<QuizAttemptItemProjection> items,
+		string? normalizedQuestionTypeCode)
+	{
+		var filtered = string.IsNullOrWhiteSpace(normalizedQuestionTypeCode)
+			? items
+			: items.Where(i => string.Equals(i.QuestionTypeCode, normalizedQuestionTypeCode, StringComparison.OrdinalIgnoreCase));
+
+		return filtered
+			.GroupBy(i => i.SavedItemId)
+			.Select(g =>
+			{
+				var first = g.First();
+				int total = g.Count();
+				int correct = g.Count(x => x.IsCorrect);
+				int wrong = total - correct;
+				var timed = g.Where(x => x.TimeSpentMs > 0).Select(x => Math.Min(x.TimeSpentMs, MaxQuestionTimeSpentMs)).ToList();
+				double avgSec = timed.Count > 0 ? Math.Round(timed.Average() / 1000.0, 1) : 0.0;
+
+				return new QuestionTypeWordEvidenceDto(
+					g.Key,
+					first.Expression,
+					first.Reading,
+					first.Meaning,
+					total,
+					correct,
+					wrong,
+					avgSec);
+			})
+			.Where(w => w.WrongCount > 0)
+			.OrderByDescending(w => w.WrongCount)
+			.ThenByDescending(w => w.TotalTimesTested)
+			.ThenBy(w => w.Expression, StringComparer.Ordinal)
+			.ThenBy(w => w.SavedItemId)
+			.ToList();
 	}
 }

@@ -32,6 +32,8 @@ public interface ILearnerAnalyticsQueryService
 		UserId userId,
 		int? days,
 		string? questionTypeCode,
+		TimeZoneInfo timeZone,
+		int limit,
 		DateTimeOffset utcNow,
 		CancellationToken cancellationToken = default);
 

@@ -27,9 +27,10 @@ internal sealed partial class CuratorAnalyticsQueryService : ICuratorAnalyticsQu
 		CancellationToken cancellationToken = default)
 	{
 		// RakushuDbContext is scoped and not thread-safe: execute sections sequentially.
-		var localToday = AnalyticsTimeZoneHelper.GetLocalToday(utcNow, timeZone);
-		var startLocalDate = localToday.AddDays(-(days - 1));
-		var (windowStartUtc, _) = AnalyticsTimeZoneHelper.GetUtcBoundsForLocalDate(startLocalDate, timeZone);
+		var window = AnalyticsTimeZoneHelper.GetRollingCalendarDayWindow(days, timeZone, null, utcNow);
+		var localToday = window.EndLocalDate;
+		var startLocalDate = window.StartLocalDate;
+		var windowStartUtc = window.WindowStartUtc;
 
 		var reports = await GetReportsSectionAsync(
 			days,
@@ -59,13 +60,15 @@ internal sealed partial class CuratorAnalyticsQueryService : ICuratorAnalyticsQu
 
 		return new CuratorDashboardDto(
 			days,
-			timeZone.Id,
+			window.TimeZoneId,
 			utcNow,
 			reports,
 			videos,
 			questionBank,
 			knowledge,
-			learnerActivity);
+			learnerActivity,
+			window.WindowStartUtc,
+			window.WindowEndUtc);
 	}
 
 	public async Task<CuratorSummaryDto> GetCuratorSummaryAsync(

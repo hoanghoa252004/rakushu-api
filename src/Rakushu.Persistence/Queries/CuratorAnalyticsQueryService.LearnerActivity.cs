@@ -347,7 +347,8 @@ internal sealed partial class CuratorAnalyticsQueryService
 			totalHighErrorQuestionsCount,
 			levelBreakdown,
 			levelErrorCounts,
-			previewHighError);
+			previewHighError,
+			totalCorrectItems);
 	}
 
 	public async Task<CuratorHighErrorQuestionsResponseDto> GetHighErrorQuestionsAsync(
@@ -363,9 +364,8 @@ internal sealed partial class CuratorAnalyticsQueryService
 		int pageSize,
 		CancellationToken cancellationToken = default)
 	{
-		var localToday = AnalyticsTimeZoneHelper.GetLocalToday(utcNow, timeZone);
-		var startLocalDate = localToday.AddDays(-(days - 1));
-		var (windowStartUtc, _) = AnalyticsTimeZoneHelper.GetUtcBoundsForLocalDate(startLocalDate, timeZone);
+		var window = AnalyticsTimeZoneHelper.GetRollingCalendarDayWindow(days, timeZone, null, utcNow);
+		var windowStartUtc = window.WindowStartUtc;
 
 		// 1. SQL-aggregated high-error questions filtered by questionTypeCode & search BEFORE level counts.
 		var preLevelAggQuery = BuildHighErrorQuestionAggregatesQuery(
@@ -421,6 +421,9 @@ internal sealed partial class CuratorAnalyticsQueryService
 			pageSize,
 			totalPages,
 			levelCounts,
-			pagedItems);
+			pagedItems,
+			window.TimeZoneId,
+			window.WindowStartUtc,
+			window.WindowEndUtc);
 	}
 }

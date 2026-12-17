@@ -8,7 +8,7 @@ using Rakushu.Domain.Entities.Processing.ProcessingJobLog;
 
 namespace Rakushu.Persistence.Queries;
 
-internal sealed class AdminAnalyticsQueryService : IAdminAnalyticsQueryService
+internal sealed partial class AdminAnalyticsQueryService : IAdminAnalyticsQueryService
 {
 	private const double BytesPerMegabyte = 1024.0 * 1024.0;
 	private const double EstimatedVideoBytesPerSecond = 1.2 * 1024.0 * 1024.0 / 60.0;

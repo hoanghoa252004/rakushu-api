@@ -2,6 +2,7 @@ using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Authentication;
 using Rakushu.Application.Abstractions.Infrastructure.Clock;
 using Rakushu.Application.Abstractions.Persistence.Queries;
+using Rakushu.Application.Common.Time;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Identity.User;
 
@@ -34,10 +35,15 @@ internal sealed class GetQuizDiagnosticsHandler
 			return Result.Failure<QuestionTypeDetailResponseDto>(UserErrors.NotFound);
 		}
 
+		var timeZone = AnalyticsTimeZoneHelper.ResolveTimeZone(request.TimeZone);
+		int limit = request.Limit is 5 or 10 or 20 ? request.Limit.Value : 20;
+
 		var diagnostics = await _analyticsQueryService.GetQuizDiagnosticsAsync(
 			userId,
 			request.Days,
 			request.QuestionTypeCode,
+			timeZone,
+			limit,
 			_systemClock.UtcNow,
 			cancellationToken);
 
