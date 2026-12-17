@@ -5,6 +5,7 @@ using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Identity.User;
 using Rakushu.Domain.Entities.Learning.LearnerEncounteredLearningUnit;
 using Rakushu.Domain.Entities.Learning.LearnerVideoProgress;
+using Rakushu.Domain.Entities.Material.Video;
 using Rakushu.Domain.Entities.Material.Video.MediaAsset;
 using Rakushu.Domain.Entities.Srs.SavedItem;
 
@@ -117,6 +118,13 @@ internal sealed class GetKrashenVideoRecommendationsHandler
 		foreach (var video in readyVideos)
 		{
 			if (request.ExcludeVideoId.HasValue && video.Id.Value == request.ExcludeVideoId.Value)
+			{
+				continue;
+			}
+
+			if (video.SourceType != VideoSource.Curated
+				|| video.Status != VideoStatus.Ready
+				|| (video.Series is not null && !video.Series.IsActive))
 			{
 				continue;
 			}

@@ -90,8 +90,9 @@ public sealed class LearnerEncounteredLearningUnitRepository
 						.ThenInclude(lu => lu.KnowledgeMeaning)
 							.ThenInclude(km => km.KnowledgeUnit)
 								.ThenInclude(ku => ku.ProficiencyLevel)
-			.Where(v => v.Status == VideoStatus.Ready
-				|| (v.SourceType == VideoSource.Curated && v.Status != VideoStatus.Draft && v.Status != VideoStatus.Rejected))
+			.Where(v => v.SourceType == VideoSource.Curated
+				&& v.Status == VideoStatus.Ready
+				&& (v.Series == null || v.Series.IsActive))
 			.OrderBy(v => v.SortOrder)
 			.AsSplitQuery()
 			.ToListAsync(cancellationToken);
