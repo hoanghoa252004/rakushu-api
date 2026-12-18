@@ -34,7 +34,19 @@ internal sealed partial class LearnerAnalyticsQueryService
 		DateTimeOffset utcNow,
 		CancellationToken cancellationToken = default)
 	{
-		var raw = await LoadShadowingSummaryRawAsync(userId, days, utcNow, cancellationToken);
+		var window = days.HasValue
+			? AnalyticsTimeZoneHelper.GetRollingCalendarDayWindow(days.Value, timeZone, null, utcNow)
+			: null;
+		string canonicalTz = window?.TimeZoneId ?? AnalyticsTimeZoneHelper.ResolveCanonicalTimeZoneId(null, timeZone);
+		string period = days switch
+		{
+			7 => "7d",
+			90 => "90d",
+			null => "all",
+			_ => "30d",
+		};
+
+		var raw = await LoadShadowingSummaryRawAsync(userId, days, timeZone, utcNow, cancellationToken);
 
 		var orderedChrono = raw.AssessedAttempts
 			.OrderBy(a => a.CompletedAt)
@@ -128,16 +140,22 @@ internal sealed partial class LearnerAnalyticsQueryService
 			avgOverall,
 			scoreTrend,
 			history,
-			gradeDistribution);
+			gradeDistribution,
+			orderedChrono.Count,
+			period,
+			canonicalTz,
+			window?.WindowStartUtc,
+			utcNow);
 	}
 
 	private async Task<LearnerShadowingProgressDto> GetDashboardShadowingProgressAsync(
 		UserId userId,
 		int days,
+		TimeZoneInfo timeZone,
 		DateTimeOffset utcNow,
 		CancellationToken cancellationToken)
 	{
-		var raw = await LoadShadowingSummaryRawAsync(userId, days, utcNow, cancellationToken);
+		var raw = await LoadShadowingSummaryRawAsync(userId, days, timeZone, utcNow, cancellationToken);
 
 		var orderedChrono = raw.AssessedAttempts
 			.OrderBy(a => a.CompletedAt)
@@ -196,6 +214,7 @@ internal sealed partial class LearnerAnalyticsQueryService
 		IReadOnlyList<AssessedAttemptAggregate> AssessedAttempts)> LoadShadowingSummaryRawAsync(
 		UserId userId,
 		int? days,
+		TimeZoneInfo timeZone,
 		DateTimeOffset utcNow,
 		CancellationToken cancellationToken)
 	{
@@ -205,7 +224,7 @@ internal sealed partial class LearnerAnalyticsQueryService
 
 		if (days.HasValue)
 		{
-			var cutoffUtc = utcNow.AddDays(-days.Value);
+			var cutoffUtc = AnalyticsTimeZoneHelper.GetRollingCalendarDayWindow(days.Value, timeZone, null, utcNow).WindowStartUtc;
 			attemptsQuery = attemptsQuery.Where(a => (a.CompletedAt ?? a.StartedAt) >= cutoffUtc);
 		}
 

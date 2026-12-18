@@ -8,7 +8,9 @@ public sealed record CuratorDashboardDto(
 	CuratorVideosAnalyticsDto Videos,
 	CuratorQuestionBankAnalyticsDto QuestionBank,
 	CuratorKnowledgeAnalyticsDto Knowledge,
-	CuratorLearnerActivityAnalyticsDto? LearnerActivity = null);
+	CuratorLearnerActivityAnalyticsDto? LearnerActivity = null,
+	DateTimeOffset? WindowStartUtc = null,
+	DateTimeOffset? WindowEndUtc = null);
 
 public sealed record CuratorSummaryDto(
 	DateTimeOffset GeneratedAt,
@@ -71,13 +73,17 @@ public sealed record CuratorReportsAnalyticsDto(
 	IReadOnlyList<CuratorReportCategoryBreakdownDto> CategoryBreakdown,
 	IReadOnlyList<CuratorReportTargetTypeBreakdownDto> TargetTypeBreakdown,
 	IReadOnlyList<CuratorPriorityReportItemDto> PriorityReports,
-	int UnresolvedReportsCount = 0);
+	int UnresolvedReportsCount = 0,
+	int PeriodDismissedCount = 0,
+	int PeriodClosedCount = 0);
 
 public sealed record CuratorReportDailyTrendPointDto(
 	string Date,
 	string Label,
 	int CreatedCount,
-	int ResolvedCount);
+	int ResolvedCount,
+	int DismissedCount = 0,
+	int ClosedCount = 0);
 
 public sealed record CuratorReportCategoryBreakdownDto(
 	string Category,
@@ -208,7 +214,8 @@ public sealed record CuratorLearnerActivityAnalyticsDto(
 	int TotalHighErrorQuestionsCount,
 	IReadOnlyList<CuratorLevelPerformanceDto> LevelBreakdown,
 	IReadOnlyList<CuratorLevelErrorCountDto> LevelErrorCounts,
-	IReadOnlyList<CuratorHighErrorQuestionItemDto> HighErrorQuestions);
+	IReadOnlyList<CuratorHighErrorQuestionItemDto> HighErrorQuestions,
+	int TotalCorrectItems = 0);
 
 public sealed record CuratorLevelPerformanceDto(
 	string LevelCode,
@@ -241,4 +248,7 @@ public sealed record CuratorHighErrorQuestionsResponseDto(
 	int PageSize,
 	int TotalPages,
 	IReadOnlyList<CuratorLevelErrorCountDto> LevelCounts,
-	IReadOnlyList<CuratorHighErrorQuestionItemDto> Items);
+	IReadOnlyList<CuratorHighErrorQuestionItemDto> Items,
+	string? TimeZone = null,
+	DateTimeOffset? WindowStartUtc = null,
+	DateTimeOffset? WindowEndUtc = null);

@@ -28,4 +28,5 @@ public sealed record SrsCoverageStatisticsDto(
 	IReadOnlyList<SrsCoverageLevelDto> ByLevel,
 	IReadOnlyList<SrsCoverageTypeDto> ByType,
 	int UnclassifiedSaved = 0,
-	int UnclassifiedMastered = 0);
+	int UnclassifiedMastered = 0,
+	string Scope = "ALL_TIME");

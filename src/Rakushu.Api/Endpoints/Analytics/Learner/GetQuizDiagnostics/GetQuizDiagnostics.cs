@@ -16,10 +16,14 @@ internal sealed class GetQuizDiagnostics : IEndpoint
 			.MapGet("/quiz-diagnostics", async (
 				[FromQuery] int? days,
 				[FromQuery] string? questionTypeCode,
+				[FromQuery] string? timeZone,
+				[FromQuery] int? limit,
 				ISender sender,
 				CancellationToken cancellationToken) =>
 			{
-				var result = await sender.Send(new GetQuizDiagnosticsQuery(days, questionTypeCode), cancellationToken);
+				var result = await sender.Send(
+					new GetQuizDiagnosticsQuery(days, questionTypeCode, timeZone, limit),
+					cancellationToken);
 				return result.MatchOk();
 			})
 			.WithName("GetQuizDiagnostics")

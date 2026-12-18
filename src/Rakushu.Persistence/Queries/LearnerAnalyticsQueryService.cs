@@ -1,4 +1,5 @@
 using Rakushu.Application.Abstractions.Persistence.Queries;
+using Rakushu.Application.Common.Time;
 using Rakushu.Application.Usecases.Analytics.Learner;
 using Rakushu.Domain.Entities.Identity.User;
 
@@ -25,6 +26,7 @@ internal sealed partial class LearnerAnalyticsQueryService : ILearnerAnalyticsQu
 		CancellationToken cancellationToken = default)
 	{
 		// RakushuDbContext is scoped and not thread-safe: execute sections sequentially.
+		var window = AnalyticsTimeZoneHelper.GetRollingCalendarDayWindow(days, timeZone, null, utcNow);
 		var coverageStats = await GetSrsCoverageStatisticsAsync(userId, cancellationToken);
 		var srsAnalytics = await GetSrsAnalyticsSectionAsync(
 			userId,
@@ -44,6 +46,7 @@ internal sealed partial class LearnerAnalyticsQueryService : ILearnerAnalyticsQu
 		var shadowingProgress = await GetDashboardShadowingProgressAsync(
 			userId,
 			days,
+			timeZone,
 			utcNow,
 			cancellationToken);
 
@@ -95,6 +98,9 @@ internal sealed partial class LearnerAnalyticsQueryService : ILearnerAnalyticsQu
 			leechRatePercent,
 			assessmentCompletionRate,
 			bestPerformingSkill,
-			retentionStatusLabel);
+			retentionStatusLabel,
+			window.TimeZoneId,
+			window.WindowStartUtc,
+			window.WindowEndUtc);
 	}
 }
