@@ -36,4 +36,12 @@ public static class IssueDetailErrors
 
 	public static readonly Error ShadowingReevaluationRequestLimitReached = Error.Conflict(
 		"ISSUE_DETAIL.SHADOWING_REEVALUATION_REQUEST_LIMIT_REACHED", "You have already submitted a curator re-evaluation request for this shadowing attempt.");
+
+	public static readonly Error ShadowingReevaluationWindowExpired = Error.Validation(
+		"ISSUE_DETAIL.SHADOWING_REEVALUATION_WINDOW_EXPIRED",
+		"Shadowing re-evaluation requests can only be submitted within 24 hours of assessment.");
+
+	public static readonly Error PersonalVideoReportWindowExpired = Error.Validation(
+		"ISSUE_DETAIL.PERSONAL_VIDEO_REPORT_WINDOW_EXPIRED",
+		"Personal videos can only be reported within 24 hours of the latest update.");
 }

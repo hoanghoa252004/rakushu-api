@@ -19,7 +19,9 @@ public sealed record VideoDto(
 	string? SourceUrl,
 	VideoStatus Status,
 	string? RejectReason,
-	UserBasicDto? Learner)
+	UserBasicDto? Learner,
+	DateTimeOffset? CreatedAt = null,
+	DateTimeOffset? UpdatedAt = null)
 {
 	public static VideoDto FromEntity(Entity e) =>
 		new(
@@ -50,7 +52,9 @@ public sealed record VideoDto(
 				e.Learner.Id.Value,
 				e.Learner.FullName,
 				e.Learner.Email
-				) : null
+				) : null,
+			e.CreatedAt,
+			e.UpdatedAt
 			);
 }
 
@@ -68,7 +72,9 @@ public sealed record VideoDetailDto(
 	VideoStatus Status,
 	string? RejectReason,
 	UserBasicDto? Learner,
-	IReadOnlyCollection<MediaAssetDto> MediaAssets)
+	IReadOnlyCollection<MediaAssetDto> MediaAssets,
+	DateTimeOffset? CreatedAt = null,
+	DateTimeOffset? UpdatedAt = null)
 {
 	public static VideoDetailDto FromEntity(Entity e) =>
 		new(
@@ -105,7 +111,9 @@ public sealed record VideoDetailDto(
 				ma.StorageKey,
 				ma.ContentType,
 				ma.AssetType.ToString()
-				)).ToList()
+				)).ToList(),
+			e.CreatedAt,
+			e.UpdatedAt
 			);
 }
 
