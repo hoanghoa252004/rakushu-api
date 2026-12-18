@@ -1,9 +1,11 @@
 using FluentValidation;
 using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Authentication;
+using Rakushu.Application.Usecases.Curation;
 using Rakushu.Application.Usecases.Shadowing.ShadowingAttempts;
 using Rakushu.Domain.Common.Contract;
 using Rakushu.Domain.Common.Results;
+using Rakushu.Domain.Entities.Curation.Report;
 using Rakushu.Domain.Entities.Shadowing.ShadowingAssessment;
 using Rakushu.Domain.Entities.Shadowing.ShadowingAttempt;
 using Rakushu.Domain.Entities.Shadowing.ShadowingAttempt.ShadowingAttemptDetail;
@@ -53,6 +55,7 @@ internal sealed class ReevaluateShadowingAssessmentValidator : AbstractValidator
 
 internal sealed class ReevaluateShadowingAssessmentHandler(
 	IShadowingAttemptRepository attemptRepository,
+	IReportRepository reportRepository,
 	ICurrentUserContext currentUser,
 	IUnitOfWork unitOfWork)
 	: IRequestHandler<ReevaluateShadowingAssessmentCommand, Result<Guid>>
@@ -80,6 +83,14 @@ internal sealed class ReevaluateShadowingAssessmentHandler(
 			if (assessments.Count >= MaxAssessmentsPerAttempt ||
 				assessments.Any(a => a.Type == ShadowingAssessmentType.CuratorReevaluation))
 				return Result.Failure<Guid>(ShadowingAttemptErrors.ReevaluationLimitReached);
+
+			var activeReport = await reportRepository.GetActiveReportByTargetAndCategoryAsync(
+				TargetType.ShadowingAttempt,
+				attempt.Id.Value,
+				CurationContextHelper.ShadowingReevaluationCategory,
+				cancellationToken: cancellationToken);
+			if (activeReport is null)
+				return Result.Failure<Guid>(ShadowingAttemptErrors.ReevaluationReportRequired);
 
 			var attemptDetails = (await attemptRepository.GetDetailsAsync(attempt.Id, cancellationToken))
 				.ToDictionary(d => d.Id.Value);

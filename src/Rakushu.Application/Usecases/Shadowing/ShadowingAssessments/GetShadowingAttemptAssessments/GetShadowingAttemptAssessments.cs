@@ -3,8 +3,10 @@ using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Authentication;
 using Rakushu.Application.Abstractions.Infrastructure.Storage;
 using Rakushu.Application.Common.Pagination;
+using Rakushu.Application.Usecases.Curation;
 using Rakushu.Application.Usecases.Shadowing.ShadowingAttempts;
 using Rakushu.Domain.Common.Results;
+using Rakushu.Domain.Entities.Curation.Report;
 using Rakushu.Domain.Entities.Shadowing.ShadowingAssessment;
 using Rakushu.Domain.Entities.Shadowing.ShadowingAttempt;
 using Rakushu.Domain.Entities.Shadowing.ShadowingRoleLine;
@@ -44,7 +46,8 @@ public sealed record AttemptWithAssessmentsDto(
 	PaginatedList<AttemptDetailDto> Details,
 	IReadOnlyList<MissingRoleLineDto> MissingLines,
 	// --- assessment data ---
-	IReadOnlyList<AssessmentWithDetailsDto> Assessments);
+	IReadOnlyList<AssessmentWithDetailsDto> Assessments,
+	bool HasActiveReevaluationReport = false);
 
 // ---- QUERY ----
 
@@ -77,6 +80,7 @@ internal sealed class GetShadowingAttemptAssessmentsHandler(
 	IShadowingSessionRepository sessionRepository,
 	IShadowingAttemptRepository attemptRepository,
 	IShadowingRoleLineRepository roleLineRepository,
+	IReportRepository reportRepository,
 	IStorageService storage,
 	ICurrentUserContext currentUser)
 	: IRequestHandler<GetShadowingAttemptAssessmentsQuery, Result<AttemptWithAssessmentsDto>>
@@ -184,10 +188,17 @@ internal sealed class GetShadowingAttemptAssessmentsHandler(
 			}
 		}
 
+		bool hasActiveReevaluationReport = await reportRepository.GetActiveReportByTargetAndCategoryAsync(
+			TargetType.ShadowingAttempt,
+			attempt.Id.Value,
+			CurationContextHelper.ShadowingReevaluationCategory,
+			cancellationToken: cancellationToken) is not null;
+
 		return Result.Success(new AttemptWithAssessmentsDto(
 			AttemptMapper.ToSummary(attempt),
 			PaginatedList<AttemptDetailDto>.Create(detailDtos, total, request.PageNumber, request.PageSize),
 			missing,
-			assessmentDtos));
+			assessmentDtos,
+			hasActiveReevaluationReport));
 	}
 }
