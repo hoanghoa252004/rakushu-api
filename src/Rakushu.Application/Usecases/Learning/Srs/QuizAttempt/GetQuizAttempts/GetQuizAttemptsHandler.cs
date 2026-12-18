@@ -70,7 +70,8 @@ internal sealed class GetQuizAttemptsHandler : IRequestHandler<GetQuizAttemptsQu
 				a.CreatedAt,
 				a.ExpiresAt,
 				a.CompletedAt,
-				a.IsEvaluated);
+				a.IsEvaluated,
+				a.QuizId.Value);
 		}).ToList();
 
 		return Result.Success(new PaginatedList<QuizAttemptSummaryDto>(

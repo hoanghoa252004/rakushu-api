@@ -67,7 +67,8 @@ public sealed record QuizAttemptDetailDto(
 	DateTimeOffset ExpiresAt,
 	DateTimeOffset? CompletedAt,
 	bool IsEvaluated,
-	IReadOnlyList<QuizQuestionDto> Questions);
+	IReadOnlyList<QuizQuestionDto> Questions,
+	Guid QuizId = default);
 
 public sealed record QuizAnswerResultDto(
 	Guid ItemId,
@@ -115,4 +116,5 @@ public sealed record QuizAttemptSummaryDto(
 	DateTimeOffset CreatedAt,
 	DateTimeOffset ExpiresAt,
 	DateTimeOffset? CompletedAt,
-	bool IsEvaluated);
+	bool IsEvaluated,
+	Guid QuizId = default);
