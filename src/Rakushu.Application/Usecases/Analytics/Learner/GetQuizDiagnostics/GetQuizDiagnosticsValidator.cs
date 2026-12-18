@@ -19,5 +19,12 @@ internal sealed class GetQuizDiagnosticsValidator : AbstractValidator<GetQuizDia
 				.MaximumLength(50)
 				.WithMessage("QuestionTypeCode cannot exceed 50 characters.");
 		});
+
+		When(x => x.Limit.HasValue, () =>
+		{
+			RuleFor(x => x.Limit!.Value)
+				.Must(l => l is 5 or 10 or 20)
+				.WithMessage("Limit must be 5, 10, or 20.");
+		});
 	}
 }

@@ -45,13 +45,15 @@ internal sealed partial class CuratorAnalyticsQueryService
 
 		int periodNewCount = 0;
 		int periodResolvedCount = 0;
+		int periodDismissedCount = 0;
 		var createdByDate = new Dictionary<DateOnly, int>();
 		var resolvedByDate = new Dictionary<DateOnly, int>();
+		var dismissedByDate = new Dictionary<DateOnly, int>();
 		var resolutionHoursSamples = new List<double>();
 
 		foreach (var item in periodTimestamps)
 		{
-			if (item.CreatedAt >= windowStartUtc)
+			if (item.CreatedAt >= windowStartUtc && item.CreatedAt <= utcNow)
 			{
 				periodNewCount++;
 				var createdLocalDate = AnalyticsTimeZoneHelper.ToLocalDate(item.CreatedAt, timeZone);
@@ -60,11 +62,20 @@ internal sealed partial class CuratorAnalyticsQueryService
 
 			if (item.ResolvedAt.HasValue
 				&& item.ResolvedAt.Value >= windowStartUtc
+				&& item.ResolvedAt.Value <= utcNow
 				&& (item.Status == ReportStatus.Resolved || item.Status == ReportStatus.Dismissed))
 			{
-				periodResolvedCount++;
 				var resolvedLocalDate = AnalyticsTimeZoneHelper.ToLocalDate(item.ResolvedAt.Value, timeZone);
-				resolvedByDate[resolvedLocalDate] = resolvedByDate.GetValueOrDefault(resolvedLocalDate) + 1;
+				if (item.Status == ReportStatus.Resolved)
+				{
+					periodResolvedCount++;
+					resolvedByDate[resolvedLocalDate] = resolvedByDate.GetValueOrDefault(resolvedLocalDate) + 1;
+				}
+				else
+				{
+					periodDismissedCount++;
+					dismissedByDate[resolvedLocalDate] = dismissedByDate.GetValueOrDefault(resolvedLocalDate) + 1;
+				}
 
 				var diffHours = (item.ResolvedAt.Value - item.CreatedAt).TotalHours;
 				if (diffHours >= 0)
@@ -74,6 +85,8 @@ internal sealed partial class CuratorAnalyticsQueryService
 			}
 		}
 
+		int periodClosedCount = periodResolvedCount + periodDismissedCount;
+
 		double? avgResolutionHours = resolutionHoursSamples.Count > 0
 			? Math.Round(resolutionHoursSamples.Average(), 1)
 			: null;
@@ -81,11 +94,15 @@ internal sealed partial class CuratorAnalyticsQueryService
 		var dailyTrend = new List<CuratorReportDailyTrendPointDto>(days);
 		for (var date = startLocalDate; date <= localToday; date = date.AddDays(1))
 		{
+			int dayResolved = resolvedByDate.GetValueOrDefault(date);
+			int dayDismissed = dismissedByDate.GetValueOrDefault(date);
 			dailyTrend.Add(new CuratorReportDailyTrendPointDto(
 				date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
 				date.ToString("dd/MM", CultureInfo.InvariantCulture),
 				createdByDate.GetValueOrDefault(date),
-				resolvedByDate.GetValueOrDefault(date)));
+				dayResolved,
+				dayDismissed,
+				dayResolved + dayDismissed));
 		}
 
 		// 3. Category & TargetType breakdowns (all-time backlog composition).
@@ -192,7 +209,9 @@ internal sealed partial class CuratorAnalyticsQueryService
 			categoryBreakdown,
 			targetTypeBreakdown,
 			priorityReports,
-			pendingCount + inReviewCount);
+			pendingCount + inReviewCount,
+			periodDismissedCount,
+			periodClosedCount);
 	}
 
 	private static string? ExtractSnapshotPreview(string? snapshotJson)

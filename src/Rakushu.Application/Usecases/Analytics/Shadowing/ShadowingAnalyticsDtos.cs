@@ -56,4 +56,9 @@ public sealed record ShadowingAnalyticsDetailResponseDto(
 	decimal AverageOverallScore,
 	IReadOnlyList<ShadowingDetailScoreTrendPointDto> ScoreTrend,
 	IReadOnlyList<ShadowingHistoryItemDto> History,
-	ScoreGradeDistributionDto? GradeDistribution = null);
+	ScoreGradeDistributionDto? GradeDistribution = null,
+	int AssessedAttempts = 0,
+	string? Period = null,
+	string? TimeZone = null,
+	DateTimeOffset? WindowStartUtc = null,
+	DateTimeOffset? WindowEndUtc = null);
