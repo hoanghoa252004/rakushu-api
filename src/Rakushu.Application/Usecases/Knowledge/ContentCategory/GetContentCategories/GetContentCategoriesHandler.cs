@@ -24,7 +24,7 @@ internal sealed class GetContentCategoriesHandler : IRequestHandler<GetContentCa
 	public async Task<Result<PaginatedList<ContentCategoryDto>>> Handle(GetContentCategoriesQuery request, CancellationToken cancellationToken)
 	{
 		// Authorize resource
-		var isAdmin = _currentUserContext.Role == RoleCodes.SystemAdministrator;
+		var isAdmin = _currentUserContext.Role == RoleCodes.SystemAdministrator || _currentUserContext.Role == RoleCodes.LinguisticCurator;
 
 		var list = await _repository.GetAllAsync(cancellationToken);
 
