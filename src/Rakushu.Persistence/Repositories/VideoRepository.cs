@@ -98,7 +98,8 @@ public sealed class VideoRepository : BaseRepository<Video, VideoId>, IVideoRepo
 		Guid? seriesId,
 		int pageNumber,
 		int pageSize,
-		CancellationToken cancellationToken = default)
+		CancellationToken cancellationToken = default,
+		bool? sortAscending = null)
 	{
 		var query = _context.Videos.AsNoTracking().Where(v => sourceTypes.Contains(v.SourceType));
 
@@ -131,8 +132,23 @@ public sealed class VideoRepository : BaseRepository<Video, VideoId>, IVideoRepo
 
 		var total = await query.CountAsync(cancellationToken);
 
-		var items = await query
-			.OrderByDescending(v => v.CreatedAt)
+		IOrderedQueryable<Video> orderedQuery;
+		if (seriesId.HasValue)
+		{
+			var ascending = sortAscending ?? true;
+			orderedQuery = ascending
+				? query.OrderBy(v => v.SortOrder).ThenBy(v => v.CreatedAt)
+				: query.OrderByDescending(v => v.SortOrder).ThenByDescending(v => v.CreatedAt);
+		}
+		else
+		{
+			var ascending = sortAscending ?? false;
+			orderedQuery = ascending
+				? query.OrderBy(v => v.CreatedAt)
+				: query.OrderByDescending(v => v.CreatedAt);
+		}
+
+		var items = await orderedQuery
 			.Skip((pageNumber - 1) * pageSize)
 			.Take(pageSize)
 			.Include(v => v.Learner)

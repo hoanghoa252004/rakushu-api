@@ -23,9 +23,11 @@ internal sealed class GetVideos : IEndpoint
 				[FromQuery] Guid? seriesId = null,
 				[FromQuery] Guid? userId = null,
 				[FromQuery] string? status = null,
+				[FromQuery] string? sourceType = null,
+				[FromQuery] bool? sortAscending = null,
 				CancellationToken cancellationToken = default) =>
 			{
-				var query = new GetVideosQuery(pageNumber, pageSize, searchKey, contentCategoryId, seriesId, userId, status);
+				var query = new GetVideosQuery(pageNumber, pageSize, searchKey, contentCategoryId, seriesId, userId, status, sourceType, sortAscending);
 				var result = await sender.Send(query, cancellationToken);
 				return result.MatchOk();
 			})

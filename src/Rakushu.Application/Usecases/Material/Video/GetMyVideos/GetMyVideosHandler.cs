@@ -34,8 +34,16 @@ internal sealed class GetMyVideosHandler : IRequestHandler<GetMyVideosQuery, Res
 			return Result.Failure<PaginatedList<VideoDetailDto>>(VideoErrors.NotFound);
 
 		var userId = UserId.From(_currentUserContext.UserId.Value);
+		IReadOnlyCollection<VideoSource> sourceTypes = new[] { VideoSource.UploadedByLearner, VideoSource.ImportedFromExternal };
+		if (!string.IsNullOrWhiteSpace(request.SourceType))
+		{
+			if (!Enum.TryParse<VideoSource>(request.SourceType, true, out var parsedSource) || !sourceTypes.Contains(parsedSource))
+				return Result.Failure<PaginatedList<VideoDetailDto>>(VideoErrors.InvalidVideoSource);
+			sourceTypes = new[] { parsedSource };
+		}
+
 		var (videos, totalCount) = await _repository.GetPagedAsync(
-			new[] { VideoSource.UploadedByLearner, VideoSource.ImportedFromExternal },
+			sourceTypes,
 			null,
 			_currentUserContext.UserId.Value,
 			request.SearchKey,
@@ -43,7 +51,8 @@ internal sealed class GetMyVideosHandler : IRequestHandler<GetMyVideosQuery, Res
 			request.SeriesId,
 			request.PageNumber,
 			request.PageSize,
-			cancellationToken);
+			cancellationToken,
+			request.SortAscending);
 
 		var items = videos.Select(VideoDetailDto.FromEntity).ToList();
 

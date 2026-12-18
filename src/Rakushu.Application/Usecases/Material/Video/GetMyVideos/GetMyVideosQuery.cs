@@ -10,5 +10,7 @@ public sealed record GetMyVideosQuery(
 	int PageSize = 10,
 	string? SearchKey = null,
 	Guid? ContentCategoryId = null,
-	Guid? SeriesId = null
+	Guid? SeriesId = null,
+	string? SourceType = null,
+	bool? SortAscending = null
 ) : IRequest<Result<PaginatedList<VideoDetailDto>>>;

@@ -14,7 +14,7 @@ internal sealed class SystemConfigurationEndpoints : IEndpoint
 		var group = app.MapGroup("/api/system-configurations")
 			.WithTags("SystemConfiguration")
 			.WithGroupName("configuration")
-			.RequireAuthorization(policy => policy.RequireRole(RoleCodes.SystemAdministrator));
+			.RequireAuthorization();
 
 		group.MapGet("/", async (ISender sender, CancellationToken ct) =>
 			{
@@ -33,6 +33,7 @@ internal sealed class SystemConfigurationEndpoints : IEndpoint
 				var result = await sender.Send(new GetSystemConfigurationByIdQuery(id), ct);
 				return result.MatchOk();
 			})
+			.RequireAuthorization(policy => policy.RequireRole(RoleCodes.SystemAdministrator))
 			.WithName("GetSystemConfigurationById")
 			.WithSummary("Admin")
 			.WithDescription("Gets a system configuration with its version history.")
@@ -49,6 +50,7 @@ internal sealed class SystemConfigurationEndpoints : IEndpoint
 				var result = await sender.Send(new UpdateSystemConfigurationCommand(id, dto.ConfigValue, dto.Version), ct);
 				return result.MatchOk();
 			})
+			.RequireAuthorization(policy => policy.RequireRole(RoleCodes.SystemAdministrator))
 			.WithName("UpdateSystemConfiguration")
 			.WithSummary("Admin")
 			.WithDescription("Provide ConfigValue to create a new active version, or Version to switch the active version (only one of them).")

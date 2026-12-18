@@ -18,7 +18,8 @@ public interface IVideoRepository : IBaseRepository<Video, VideoId>
 		Guid? seriesId,
 		int pageNumber,
 		int pageSize,
-		CancellationToken cancellationToken = default);
+		CancellationToken cancellationToken = default,
+		bool? sortAscending = null);
 	Task<Video?> GetBySlugAsync(string slug, CancellationToken cancellationToken = default);
 	Task<Video?> GetByMediaAssetIdAsync(MediaAssetId mediaAssetId, CancellationToken cancellationToken = default);
 	Task<Video?> GetByTranscriptIdAsync(TranscriptId transcriptId, CancellationToken cancellationToken = default);

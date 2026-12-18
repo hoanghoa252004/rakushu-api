@@ -30,8 +30,16 @@ internal sealed class GetVideosHandler : IRequestHandler<GetVideosQuery, Result<
 			status = parsedStatus;
 		}
 
+		IReadOnlyCollection<VideoSource> sourceTypes = Enum.GetValues<VideoSource>();
+		if (!string.IsNullOrWhiteSpace(request.SourceType))
+		{
+			if (!Enum.TryParse<VideoSource>(request.SourceType, true, out var parsedSource) || !Enum.IsDefined(parsedSource))
+				return Result.Failure<PaginatedList<VideoDetailDto>>(VideoErrors.InvalidVideoSource);
+			sourceTypes = new[] { parsedSource };
+		}
+
 		var (videos, totalCount) = await _repository.GetPagedAsync(
-			Enum.GetValues<VideoSource>(),
+			sourceTypes,
 			status,
 			request.UserId,
 			request.SearchKey,
@@ -39,7 +47,8 @@ internal sealed class GetVideosHandler : IRequestHandler<GetVideosQuery, Result<
 			request.SeriesId,
 			request.PageNumber,
 			request.PageSize,
-			cancellationToken);
+			cancellationToken,
+			request.SortAscending);
 
 		var items = videos.Select(VideoDetailDto.FromEntity).ToList();
 
