@@ -105,13 +105,23 @@ public sealed record KrashenVideoRecommendationDto(
 	string DurationFormatted,
 	string? CategoryName,
 	string? SeriesTitle,
-	int TotalVocabularyCount,
+	int? TotalVocabularyCount,
+	int? KnownVocabularyCount,
+	int? NewVocabularyCount,
+	double? KnownRatio,
+	int? ComprehensibilityScore,
+	string? DifficultyLabel,
+	string RecommendationReason,
+	bool IsCompleted = false,
+	bool MatchesUserInterest = false);
+
+public sealed record VideoRecommendationsResponseDto(
+	string Mode,
+	bool HasEnoughLearningData,
 	int KnownVocabularyCount,
-	int NewVocabularyCount,
-	double KnownRatio,
-	int ComprehensibilityScore,
-	string DifficultyLabel,
-	string RecommendationReason);
+	int MinimumKnownVocabularyCount,
+	bool CanCalculateScore,
+	IReadOnlyList<KrashenVideoRecommendationDto> Items);
 
 public sealed record JlptLevelCoverageDto(
 	string LevelCode,

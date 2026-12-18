@@ -14,13 +14,17 @@ internal sealed class GetKrashenVideoRecommendations : IEndpoint
 	{
 		app.MapLearningTrackingAnalyticsEndpoints()
 			.MapGet("/video-recommendations", async (
+				[FromQuery] string? mode,
 				[FromQuery] Guid? excludeVideoId,
+				[FromQuery] Guid[]? excludeVideoIds,
 				[FromQuery] int? limit,
 				ISender sender,
 				CancellationToken cancellationToken) =>
 			{
 				var query = new GetKrashenVideoRecommendationsQuery(
+					string.IsNullOrWhiteSpace(mode) ? VideoRecommendationConstants.ModeAbility : mode.Trim(),
 					excludeVideoId,
+					excludeVideoIds,
 					limit ?? 6);
 
 				var result = await sender.Send(query, cancellationToken);
@@ -28,9 +32,9 @@ internal sealed class GetKrashenVideoRecommendations : IEndpoint
 			})
 			.WithName("GetKrashenVideoRecommendations")
 			.WithSummary("Learner")
-			.WithDescription("Case 3: Recommends next immersion videos using Stephen Krashen's i+1 Comprehensible Input formula (targeting 80%-85% known vocabulary and 15%-20% new vocabulary).")
+			.WithDescription("Recommends next immersion videos by user interest (mode=interest) or Stephen Krashen's i+1 Comprehensible Input ability formula (mode=ability).")
 			.RequireAuthorization(policy => policy.RequireRole(RoleCodes.Learner))
-			.Produces<IReadOnlyList<KrashenVideoRecommendationDto>>(StatusCodes.Status200OK)
+			.Produces<VideoRecommendationsResponseDto>(StatusCodes.Status200OK)
 			.ProducesValidationProblem(StatusCodes.Status400BadRequest)
 			.ProducesProblem(StatusCodes.Status401Unauthorized)
 			.ProducesProblem(StatusCodes.Status403Forbidden)

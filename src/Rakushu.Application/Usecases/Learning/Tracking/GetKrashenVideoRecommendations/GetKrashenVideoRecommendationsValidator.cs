@@ -2,19 +2,25 @@ using FluentValidation;
 
 namespace Rakushu.Application.Usecases.Learning.Tracking.GetKrashenVideoRecommendations;
 
-internal sealed class GetKrashenVideoRecommendationsValidator : AbstractValidator<GetKrashenVideoRecommendationsQuery>
+public sealed class GetKrashenVideoRecommendationsValidator
+	: AbstractValidator<GetKrashenVideoRecommendationsQuery>
 {
 	public GetKrashenVideoRecommendationsValidator()
 	{
-		RuleFor(x => x.Limit)
-			.InclusiveBetween(1, 20)
-			.WithMessage("Limit must be between 1 and 20.");
+		RuleFor(x => x.Mode)
+			.Must(m => string.Equals(m, VideoRecommendationConstants.ModeAbility, StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(m, VideoRecommendationConstants.ModeInterest, StringComparison.OrdinalIgnoreCase))
+			.WithMessage("Mode must be either 'interest' or 'ability'.");
 
-		When(x => x.ExcludeVideoId.HasValue, () =>
-		{
-			RuleFor(x => x.ExcludeVideoId!.Value)
-				.NotEmpty()
-				.WithMessage("ExcludeVideoId cannot be empty.");
-		});
+		RuleFor(x => x.Limit)
+			.InclusiveBetween(1, 20);
+
+		RuleFor(x => x.ExcludeVideoId)
+			.NotEmpty()
+			.When(x => x.ExcludeVideoId.HasValue);
+
+		RuleForEach(x => x.ExcludeVideoIds)
+			.NotEmpty()
+			.When(x => x.ExcludeVideoIds is not null);
 	}
 }
