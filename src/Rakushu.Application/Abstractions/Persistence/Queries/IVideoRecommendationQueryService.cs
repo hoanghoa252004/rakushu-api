@@ -42,5 +42,6 @@ public interface IVideoRecommendationQueryService
 	Task<IReadOnlyList<CandidateCuratedVideoProjection>> GetCandidateCuratedVideosAsync(
 		IReadOnlySet<Guid> excludedVideoIds,
 		bool includeVocabulary = true,
-		CancellationToken cancellationToken = default);
+		CancellationToken cancellationToken = default,
+		Guid? excludeSeriesId = null);
 }

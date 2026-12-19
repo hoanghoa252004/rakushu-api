@@ -18,6 +18,7 @@ internal sealed class GetKrashenVideoRecommendations : IEndpoint
 				[FromQuery] Guid? excludeVideoId,
 				[FromQuery] Guid[]? excludeVideoIds,
 				[FromQuery] int? limit,
+				[FromQuery] Guid? excludeSeriesId,
 				ISender sender,
 				CancellationToken cancellationToken) =>
 			{
@@ -25,7 +26,8 @@ internal sealed class GetKrashenVideoRecommendations : IEndpoint
 					string.IsNullOrWhiteSpace(mode) ? VideoRecommendationConstants.ModeAbility : mode.Trim(),
 					excludeVideoId,
 					excludeVideoIds,
-					limit ?? 6);
+					limit ?? 6,
+					excludeSeriesId);
 
 				var result = await sender.Send(query, cancellationToken);
 				return result.MatchOk();

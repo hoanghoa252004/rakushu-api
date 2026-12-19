@@ -7,4 +7,5 @@ public sealed record GetKrashenVideoRecommendationsQuery(
 	string Mode = VideoRecommendationConstants.ModeAbility,
 	Guid? ExcludeVideoId = null,
 	IReadOnlyList<Guid>? ExcludeVideoIds = null,
-	int Limit = 6) : IRequest<Result<VideoRecommendationsResponseDto>>;
+	int Limit = 6,
+	Guid? ExcludeSeriesId = null) : IRequest<Result<VideoRecommendationsResponseDto>>;

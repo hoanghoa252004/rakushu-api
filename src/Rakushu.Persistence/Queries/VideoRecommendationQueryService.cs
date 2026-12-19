@@ -3,6 +3,7 @@ using Rakushu.Application.Abstractions.Persistence.Queries;
 using Rakushu.Application.Usecases.Learning.Tracking.GetKrashenVideoRecommendations;
 using Rakushu.Domain.Entities.Identity.User;
 using Rakushu.Domain.Entities.Knowledge.KnowledgeMeaning;
+using Rakushu.Domain.Entities.Material.Series;
 using Rakushu.Domain.Entities.Material.Video;
 using Rakushu.Domain.Entities.Material.Video.MediaAsset;
 
@@ -163,13 +164,19 @@ internal sealed class VideoRecommendationQueryService : IVideoRecommendationQuer
 	public async Task<IReadOnlyList<CandidateCuratedVideoProjection>> GetCandidateCuratedVideosAsync(
 		IReadOnlySet<Guid> excludedVideoIds,
 		bool includeVocabulary = true,
-		CancellationToken cancellationToken = default)
+		CancellationToken cancellationToken = default,
+		Guid? excludeSeriesId = null)
 	{
+		SeriesId? excludedSeriesEntityId = excludeSeriesId.HasValue && excludeSeriesId.Value != Guid.Empty
+			? SeriesId.From(excludeSeriesId.Value)
+			: null;
+
 		var videos = await _context.Videos
 			.AsNoTracking()
 			.Where(v => v.SourceType == VideoSource.Curated
 				&& v.Status == VideoStatus.Ready
-				&& (v.SeriesId == null || (v.Series != null && v.Series.IsActive)))
+				&& (v.SeriesId == null || (v.Series != null && v.Series.IsActive))
+				&& (excludedSeriesEntityId == null || v.SeriesId == null || v.SeriesId != excludedSeriesEntityId))
 			.Select(v => new
 			{
 				VideoId = v.Id.Value,
@@ -189,7 +196,8 @@ internal sealed class VideoRecommendationQueryService : IVideoRecommendationQuer
 			.ToListAsync(cancellationToken);
 
 		var filteredVideos = videos
-			.Where(v => !excludedVideoIds.Contains(v.VideoId))
+			.Where(v => !excludedVideoIds.Contains(v.VideoId)
+				&& (!excludeSeriesId.HasValue || v.SeriesId != excludeSeriesId.Value))
 			.ToList();
 
 		if (filteredVideos.Count == 0)
@@ -206,7 +214,10 @@ internal sealed class VideoRecommendationQueryService : IVideoRecommendationQuer
 					&& lu.TranscriptSegment.Transcript.Video.Status == VideoStatus.Ready
 					&& (lu.TranscriptSegment.Transcript.Video.SeriesId == null
 						|| (lu.TranscriptSegment.Transcript.Video.Series != null
-							&& lu.TranscriptSegment.Transcript.Video.Series.IsActive)))
+							&& lu.TranscriptSegment.Transcript.Video.Series.IsActive))
+					&& (excludedSeriesEntityId == null
+						|| lu.TranscriptSegment.Transcript.Video.SeriesId == null
+						|| lu.TranscriptSegment.Transcript.Video.SeriesId != excludedSeriesEntityId))
 				.Select(lu => new
 				{
 					VideoId = lu.TranscriptSegment.Transcript.VideoId.Value,
