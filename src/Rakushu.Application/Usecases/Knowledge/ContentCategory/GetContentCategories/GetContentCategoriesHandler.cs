@@ -47,6 +47,7 @@ internal sealed class GetContentCategoriesHandler : IRequestHandler<GetContentCa
 				c.Name,
 				c.JapaneseName,
 				c.Description,
+				c.ThemeColor,
 				c.DisplayOrder,
 				c.IsActive,
 				c.CreatedAt,

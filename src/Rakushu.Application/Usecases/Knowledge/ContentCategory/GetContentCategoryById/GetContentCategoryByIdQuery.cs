@@ -14,6 +14,7 @@ public sealed record ContentCategoryDto(
 	string Name,
 	string JapaneseName,
 	string? Description,
+	string ThemeColor,
 	int DisplayOrder,
 	bool IsActive,
 	DateTimeOffset CreatedAt,

@@ -29,6 +29,7 @@ internal sealed class GetContentCategoryByIdHandler : IRequestHandler<GetContent
 			category.Name,
 			category.JapaneseName,
 			category.Description,
+			category.ThemeColor,
 			category.DisplayOrder,
 			category.IsActive,
 			category.CreatedAt,

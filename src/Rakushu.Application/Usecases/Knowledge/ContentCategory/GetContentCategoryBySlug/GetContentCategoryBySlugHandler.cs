@@ -37,6 +37,7 @@ internal sealed class GetContentCategoryBySlugHandler : IRequestHandler<GetConte
 			category.Name,
 			category.JapaneseName,
 			category.Description,
+			category.ThemeColor,
 			category.DisplayOrder,
 			category.IsActive,
 			category.CreatedAt,

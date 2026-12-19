@@ -24,7 +24,7 @@ internal sealed class GetUserByEmail : IEndpoint
 			.WithName("GetUserByEmail")
 			.WithSummary("Learner")
 			.WithDescription("Gets an Active user by email: name, email, avatar (presigned read URL) and JLPT level.")
-			.RequireAuthorization(policy => policy.RequireRole(RoleCodes.Learner))
+			.RequireAuthorization()
 			.Produces<UserLookupDto>(StatusCodes.Status200OK)
 			.ProducesValidationProblem(StatusCodes.Status400BadRequest)
 			.ProducesProblem(StatusCodes.Status401Unauthorized)
