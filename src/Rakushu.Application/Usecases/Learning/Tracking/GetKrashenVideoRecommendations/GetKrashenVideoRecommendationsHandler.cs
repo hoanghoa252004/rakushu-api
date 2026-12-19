@@ -145,7 +145,7 @@ internal sealed class GetKrashenVideoRecommendationsHandler
 		bool useAbilityPipeline = normalizedMode == VideoRecommendationConstants.ModeAbility
 			|| recommendationStrategy == VideoRecommendationConstants.StrategyAbility;
 
-		var scoredCandidates = new List<ScoredCandidate>(candidates.Count);
+		var scoredCandidates = new List<ScoredVideoCandidate>(candidates.Count);
 
 		foreach (var video in candidates)
 		{
@@ -196,7 +196,7 @@ internal sealed class GetKrashenVideoRecommendationsHandler
 				canScoreItem,
 				video.CategoryName);
 
-			scoredCandidates.Add(new ScoredCandidate(
+			scoredCandidates.Add(new ScoredVideoCandidate(
 				Video: video,
 				IsCompleted: isCompleted,
 				MatchesUserInterest: hasInterest,
@@ -212,15 +212,8 @@ internal sealed class GetKrashenVideoRecommendationsHandler
 		}
 
 		// 3. Rank by strategy, deduplicate by VideoId, and take limit
-		IEnumerable<ScoredCandidate> ordered = !useAbilityPipeline
-			? scoredCandidates
-				.OrderBy(c => c.IsCompleted)
-				.ThenByDescending(c => c.MatchesUserInterest)
-				.ThenBy(c => c.InterestPriority)
-				.ThenByDescending(c => c.ComprehensibilityScore ?? -1)
-				.ThenByDescending(c => c.KnownRatio ?? -1)
-				.ThenBy(c => c.Video.SortOrder)
-				.ThenByDescending(c => c.Video.CreatedAt)
+		var selected = !useAbilityPipeline
+			? InterestRecommendationSelector.Select(scoredCandidates, request.Limit)
 			: scoredCandidates
 				.OrderBy(c => c.IsCompleted)
 				.ThenByDescending(c => c.DifficultyLabel == "Ideal")
@@ -228,12 +221,10 @@ internal sealed class GetKrashenVideoRecommendationsHandler
 				.ThenByDescending(c => c.ComprehensibilityScore ?? 0)
 				.ThenByDescending(c => c.KnownRatio ?? 0)
 				.ThenBy(c => c.Video.SortOrder)
-				.ThenByDescending(c => c.Video.CreatedAt);
-
-		var selected = ordered
-			.DistinctBy(c => c.Video.VideoId)
-			.Take(request.Limit)
-			.ToList();
+				.ThenByDescending(c => c.Video.CreatedAt)
+				.DistinctBy(c => c.Video.VideoId)
+				.Take(request.Limit)
+				.ToList();
 
 		// 4. Generate presigned thumbnail URLs ONLY for the final selected videos
 		var items = new List<KrashenVideoRecommendationDto>(selected.Count);
@@ -339,18 +330,4 @@ internal sealed class GetKrashenVideoRecommendationsHandler
 			return null;
 		}
 	}
-
-	private sealed record ScoredCandidate(
-		CandidateCuratedVideoProjection Video,
-		bool IsCompleted,
-		bool MatchesUserInterest,
-		int InterestPriority,
-		int? TotalVocabularyCount,
-		int? KnownVocabularyCount,
-		int? NewVocabularyCount,
-		double? KnownRatio,
-		int? ComprehensibilityScore,
-		string? DifficultyLabel,
-		int RankingScore,
-		string RecommendationReason);
 }
