@@ -121,7 +121,9 @@ public sealed record VideoRecommendationsResponseDto(
 	int KnownVocabularyCount,
 	int MinimumKnownVocabularyCount,
 	bool CanCalculateScore,
-	IReadOnlyList<KrashenVideoRecommendationDto> Items);
+	IReadOnlyList<KrashenVideoRecommendationDto> Items,
+	bool HasInterests = false,
+	string RecommendationStrategy = "ability");
 
 public sealed record JlptLevelCoverageDto(
 	string LevelCode,

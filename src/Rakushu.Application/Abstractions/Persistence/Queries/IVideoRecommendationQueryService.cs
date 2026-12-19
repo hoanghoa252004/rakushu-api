@@ -9,6 +9,7 @@ public sealed record CandidateCuratedVideoProjection(
 	TimeSpan Duration,
 	Guid ContentCategoryId,
 	string? CategoryName,
+	Guid? SeriesId,
 	string? SeriesTitle,
 	int SortOrder,
 	DateTimeOffset CreatedAt,
@@ -40,5 +41,6 @@ public interface IVideoRecommendationQueryService
 
 	Task<IReadOnlyList<CandidateCuratedVideoProjection>> GetCandidateCuratedVideosAsync(
 		IReadOnlySet<Guid> excludedVideoIds,
+		bool includeVocabulary = true,
 		CancellationToken cancellationToken = default);
 }

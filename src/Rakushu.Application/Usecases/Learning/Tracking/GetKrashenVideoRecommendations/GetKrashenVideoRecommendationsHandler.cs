@@ -1,5 +1,6 @@
 using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Authentication;
+using Rakushu.Application.Abstractions.Infrastructure.Clock;
 using Rakushu.Application.Abstractions.Infrastructure.Storage;
 using Rakushu.Application.Abstractions.Persistence.Queries;
 using Rakushu.Domain.Common.Results;
@@ -13,15 +14,18 @@ internal sealed class GetKrashenVideoRecommendationsHandler
 	private readonly IVideoRecommendationQueryService _queryService;
 	private readonly IStorageService _storageService;
 	private readonly ICurrentUserContext _currentUserContext;
+	private readonly ISystemClock _systemClock;
 
 	public GetKrashenVideoRecommendationsHandler(
 		IVideoRecommendationQueryService queryService,
 		IStorageService storageService,
-		ICurrentUserContext currentUserContext)
+		ICurrentUserContext currentUserContext,
+		ISystemClock systemClock)
 	{
 		_queryService = queryService;
 		_storageService = storageService;
 		_currentUserContext = currentUserContext;
+		_systemClock = systemClock;
 	}
 
 	public async Task<Result<VideoRecommendationsResponseDto>> Handle(
@@ -67,6 +71,10 @@ internal sealed class GetKrashenVideoRecommendationsHandler
 
 		int globalKnownCount = knownResult.KnownUnitIds.Count;
 		bool hasEnoughLearningData = globalKnownCount >= VideoRecommendationConstants.MinKnownVocabularyForRecommendation;
+		var interestPriorities = await _queryService.GetUserInterestPrioritiesAsync(userId, cancellationToken);
+		bool hasInterests = interestPriorities.Count > 0;
+
+		string recommendationStrategy = ResolveStrategy(normalizedMode, hasInterests, hasEnoughLearningData);
 
 		// Cold Start short-circuit for mode=ability
 		if (normalizedMode == VideoRecommendationConstants.ModeAbility && !hasEnoughLearningData)
@@ -77,13 +85,65 @@ internal sealed class GetKrashenVideoRecommendationsHandler
 				KnownVocabularyCount: globalKnownCount,
 				MinimumKnownVocabularyCount: VideoRecommendationConstants.MinKnownVocabularyForRecommendation,
 				CanCalculateScore: false,
-				Items: []));
+				Items: [],
+				HasInterests: hasInterests,
+				RecommendationStrategy: recommendationStrategy));
 		}
 
-		// 2. Load completed videos, interest priorities, and candidate curated videos
+		// 2. Load completed videos and candidate curated videos (skip LearningUnits query during Cold Start)
 		var completedVideoIds = await _queryService.GetCompletedVideoIdsAsync(userId, cancellationToken);
-		var interestPriorities = await _queryService.GetUserInterestPrioritiesAsync(userId, cancellationToken);
-		var candidates = await _queryService.GetCandidateCuratedVideosAsync(excludedIds, cancellationToken);
+		var candidates = await _queryService.GetCandidateCuratedVideosAsync(
+			excludedIds,
+			includeVocabulary: hasEnoughLearningData,
+			cancellationToken);
+
+		if (recommendationStrategy == VideoRecommendationConstants.StrategyDiscovery)
+		{
+			var discoverySelected = ColdStartDiscoverySelector.Select(
+				candidates,
+				completedVideoIds,
+				userId.Value,
+				_systemClock.UtcNow,
+				request.Limit);
+
+			var discoveryItems = new List<KrashenVideoRecommendationDto>(discoverySelected.Count);
+			foreach (var video in discoverySelected)
+			{
+				string? thumbnailUrl = await ResolveThumbnailUrlAsync(video.ThumbnailStorageKey, cancellationToken);
+				double durationSecs = Math.Round(video.Duration.TotalSeconds, 2);
+
+				discoveryItems.Add(new KrashenVideoRecommendationDto(
+					VideoId: video.VideoId,
+					Title: video.Title,
+					ThumbnailUrl: thumbnailUrl,
+					DurationSeconds: durationSecs,
+					DurationFormatted: VideoTrackingHelper.FormatDuration(durationSecs),
+					CategoryName: video.CategoryName,
+					SeriesTitle: video.SeriesTitle,
+					TotalVocabularyCount: null,
+					KnownVocabularyCount: null,
+					NewVocabularyCount: null,
+					KnownRatio: null,
+					ComprehensibilityScore: null,
+					DifficultyLabel: null,
+					RecommendationReason: VideoRecommendationConstants.DiscoveryRecommendationReason,
+					IsCompleted: completedVideoIds.Contains(video.VideoId),
+					MatchesUserInterest: false));
+			}
+
+			return Result.Success(new VideoRecommendationsResponseDto(
+				Mode: normalizedMode,
+				HasEnoughLearningData: false,
+				KnownVocabularyCount: globalKnownCount,
+				MinimumKnownVocabularyCount: VideoRecommendationConstants.MinKnownVocabularyForRecommendation,
+				CanCalculateScore: false,
+				Items: discoveryItems,
+				HasInterests: false,
+				RecommendationStrategy: recommendationStrategy));
+		}
+
+		bool useAbilityPipeline = normalizedMode == VideoRecommendationConstants.ModeAbility
+			|| recommendationStrategy == VideoRecommendationConstants.StrategyAbility;
 
 		var scoredCandidates = new List<ScoredCandidate>(candidates.Count);
 
@@ -100,7 +160,7 @@ internal sealed class GetKrashenVideoRecommendationsHandler
 				video.VocabPairs,
 				knownResult.KnownMeaningIds);
 
-			if (normalizedMode == VideoRecommendationConstants.ModeAbility)
+			if (useAbilityPipeline)
 			{
 				if (vocabEval.TotalVocabularyCount == 0 || vocabEval.KnownVocabularyCount == 0)
 				{
@@ -151,8 +211,8 @@ internal sealed class GetKrashenVideoRecommendationsHandler
 				RecommendationReason: reason));
 		}
 
-		// 3. Rank by mode, deduplicate by VideoId, and take limit
-		IEnumerable<ScoredCandidate> ordered = normalizedMode == VideoRecommendationConstants.ModeInterest
+		// 3. Rank by strategy, deduplicate by VideoId, and take limit
+		IEnumerable<ScoredCandidate> ordered = !useAbilityPipeline
 			? scoredCandidates
 				.OrderBy(c => c.IsCompleted)
 				.ThenByDescending(c => c.MatchesUserInterest)
@@ -207,7 +267,28 @@ internal sealed class GetKrashenVideoRecommendationsHandler
 			KnownVocabularyCount: globalKnownCount,
 			MinimumKnownVocabularyCount: VideoRecommendationConstants.MinKnownVocabularyForRecommendation,
 			CanCalculateScore: hasEnoughLearningData,
-			Items: items));
+			Items: items,
+			HasInterests: hasInterests,
+			RecommendationStrategy: recommendationStrategy));
+	}
+
+	private static string ResolveStrategy(
+		string normalizedMode,
+		bool hasInterests,
+		bool hasEnoughLearningData)
+	{
+		if (normalizedMode == VideoRecommendationConstants.ModeAbility)
+		{
+			return VideoRecommendationConstants.StrategyAbility;
+		}
+
+		return (hasInterests, hasEnoughLearningData) switch
+		{
+			(false, false) => VideoRecommendationConstants.StrategyDiscovery,
+			(true, false) => VideoRecommendationConstants.StrategyInterest,
+			(false, true) => VideoRecommendationConstants.StrategyAbility,
+			(true, true) => VideoRecommendationConstants.StrategyHybrid
+		};
 	}
 
 	private static HashSet<Guid> BuildExcludedVideoIds(

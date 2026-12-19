@@ -24,4 +24,13 @@ public static class VideoRecommendationConstants
 
 	public const string ModeInterest = "interest";
 	public const string ModeAbility = "ability";
+
+	public const string StrategyDiscovery = "discovery";
+	public const string StrategyInterest = "interest";
+	public const string StrategyAbility = "ability";
+	public const string StrategyHybrid = "hybrid";
+
+	public const int VietnamUtcOffsetHours = 7;
+	public const string DiscoveryRecommendationReason =
+		"Video tuyển chọn giúp bạn khám phá nội dung học tập.";
 }

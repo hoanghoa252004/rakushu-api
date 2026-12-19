@@ -162,6 +162,7 @@ internal sealed class VideoRecommendationQueryService : IVideoRecommendationQuer
 
 	public async Task<IReadOnlyList<CandidateCuratedVideoProjection>> GetCandidateCuratedVideosAsync(
 		IReadOnlySet<Guid> excludedVideoIds,
+		bool includeVocabulary = true,
 		CancellationToken cancellationToken = default)
 	{
 		var videos = await _context.Videos
@@ -176,6 +177,7 @@ internal sealed class VideoRecommendationQueryService : IVideoRecommendationQuer
 				v.Duration,
 				ContentCategoryId = v.ContentCategoryId.Value,
 				CategoryName = v.ContentCategory != null ? v.ContentCategory.Name : null,
+				SeriesId = v.SeriesId != null ? v.SeriesId.Value : (Guid?)null,
 				SeriesTitle = v.Series != null ? v.Series.Name : null,
 				v.SortOrder,
 				v.CreatedAt,
@@ -195,29 +197,33 @@ internal sealed class VideoRecommendationQueryService : IVideoRecommendationQuer
 			return [];
 		}
 
-		var vocabRows = await _context.LearningUnits
-			.AsNoTracking()
-			.Where(lu => lu.TranscriptSegment.Transcript.Video.SourceType == VideoSource.Curated
-				&& lu.TranscriptSegment.Transcript.Video.Status == VideoStatus.Ready
-				&& (lu.TranscriptSegment.Transcript.Video.SeriesId == null
-					|| (lu.TranscriptSegment.Transcript.Video.Series != null
-						&& lu.TranscriptSegment.Transcript.Video.Series.IsActive)))
-			.Select(lu => new
-			{
-				VideoId = lu.TranscriptSegment.Transcript.VideoId.Value,
-				UnitId = lu.KnowledgeMeaning.KnowledgeUnitId.Value,
-				MeaningId = lu.KnowledgeMeaningId.Value
-			})
-			.ToListAsync(cancellationToken);
+		Dictionary<Guid, IReadOnlyList<(Guid UnitId, Guid MeaningId)>> vocabByVideo = [];
+		if (includeVocabulary)
+		{
+			var vocabRows = await _context.LearningUnits
+				.AsNoTracking()
+				.Where(lu => lu.TranscriptSegment.Transcript.Video.SourceType == VideoSource.Curated
+					&& lu.TranscriptSegment.Transcript.Video.Status == VideoStatus.Ready
+					&& (lu.TranscriptSegment.Transcript.Video.SeriesId == null
+						|| (lu.TranscriptSegment.Transcript.Video.Series != null
+							&& lu.TranscriptSegment.Transcript.Video.Series.IsActive)))
+				.Select(lu => new
+				{
+					VideoId = lu.TranscriptSegment.Transcript.VideoId.Value,
+					UnitId = lu.KnowledgeMeaning.KnowledgeUnitId.Value,
+					MeaningId = lu.KnowledgeMeaningId.Value
+				})
+				.ToListAsync(cancellationToken);
 
-		var vocabByVideo = vocabRows
-			.GroupBy(r => r.VideoId)
-			.ToDictionary(
-				g => g.Key,
-				g => (IReadOnlyList<(Guid UnitId, Guid MeaningId)>)g
-					.Select(x => (x.UnitId, x.MeaningId))
-					.Distinct()
-					.ToList());
+			vocabByVideo = vocabRows
+				.GroupBy(r => r.VideoId)
+				.ToDictionary(
+					g => g.Key,
+					g => (IReadOnlyList<(Guid UnitId, Guid MeaningId)>)g
+						.Select(x => (x.UnitId, x.MeaningId))
+						.Distinct()
+						.ToList());
+		}
 
 		return filteredVideos
 			.Select(v => new CandidateCuratedVideoProjection(
@@ -226,6 +232,7 @@ internal sealed class VideoRecommendationQueryService : IVideoRecommendationQuer
 				v.Duration,
 				v.ContentCategoryId,
 				v.CategoryName,
+				v.SeriesId,
 				v.SeriesTitle,
 				v.SortOrder,
 				v.CreatedAt,
