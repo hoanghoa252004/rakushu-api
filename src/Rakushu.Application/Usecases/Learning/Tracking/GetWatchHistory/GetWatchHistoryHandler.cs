@@ -206,6 +206,12 @@ internal sealed class GetWatchHistoryHandler
 				: progress.CompletionRate;
 			int coveragePercent = (int)Math.Clamp(Math.Round(effectiveCompletionRate * 100.0), 0, 100);
 			double clampedEffectiveWatched = Math.Min(progress.TotalWatchedSeconds, durationSecs);
+			if (durationSecs > 0
+				&& (coveragePercent >= 100
+					|| (progress.IsCompleted && clampedEffectiveWatched >= durationSecs - 1.5 && progress.LastWatchedSecond >= durationSecs - 1.0)))
+			{
+				clampedEffectiveWatched = Math.Round(durationSecs, 2);
+			}
 
 			dtos.Add(new WatchedVideoHistoryItemDto(
 				video.Id.Value,

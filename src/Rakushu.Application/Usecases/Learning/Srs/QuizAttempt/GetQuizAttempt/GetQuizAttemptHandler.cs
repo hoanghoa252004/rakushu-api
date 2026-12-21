@@ -140,6 +140,7 @@ internal sealed class GetQuizAttemptHandler : IRequestHandler<GetQuizAttemptQuer
 			ExpiresAt: attempt.ExpiresAt,
 			CompletedAt: attempt.CompletedAt,
 			IsEvaluated: attempt.IsEvaluated,
-			Questions: questionDtos));
+			Questions: questionDtos,
+			QuizId: attempt.QuizId.Value));
 	}
 }

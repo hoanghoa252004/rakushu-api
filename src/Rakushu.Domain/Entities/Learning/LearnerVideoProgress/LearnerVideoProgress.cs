@@ -97,13 +97,17 @@ public sealed class LearnerVideoProgress : AggregateRoot<LearnerVideoProgressId>
 			end = Math.Min(end, effectiveDuration);
 		}
 
-		// Validation Guard: Rapid seeking / scrubbing (< 1.0s) only updates LastWatchedSecond for Resume
-		if (end - start < MinimumValidIntervalSeconds)
+		var intervals = ParseIntervals(WatchedIntervalsJson);
+
+		// Validation Guard: Rapid seeking / scrubbing (< 1.0s) only updates LastWatchedSecond for Resume,
+		// EXCEPT for the final tail segment or continuous playback extending an already-watched interval.
+		bool isFinalTail = effectiveDuration > 0 && end >= effectiveDuration - 0.5 && end > start;
+		bool continuesExistingInterval = end - start >= 0.25 && intervals.Any(iv => start <= iv[1] + MergeToleranceSeconds && end > iv[1]);
+		if (end - start < MinimumValidIntervalSeconds && !isFinalTail && !continuesExistingInterval)
 		{
 			return false;
 		}
 
-		var intervals = ParseIntervals(WatchedIntervalsJson);
 		intervals.Add([Math.Round(start, 2), Math.Round(end, 2)]);
 
 		var merged = MergeIntervals(intervals);
@@ -111,6 +115,13 @@ public sealed class LearnerVideoProgress : AggregateRoot<LearnerVideoProgressId>
 
 		var uniqueSeconds = merged.Sum(iv => Math.Max(0, iv[1] - iv[0]));
 		TotalWatchedSeconds = Math.Round(uniqueSeconds, 2);
+
+		if (effectiveDuration > 0
+			&& TotalWatchedSeconds >= effectiveDuration - 1.5
+			&& LastWatchedSecond >= effectiveDuration - 1.0)
+		{
+			TotalWatchedSeconds = Math.Round(effectiveDuration, 2);
+		}
 
 		if (effectiveDuration > 0)
 		{

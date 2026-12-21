@@ -44,6 +44,10 @@ public static class ShadowingAttemptErrors
 		"SHADOWING_ATTEMPT.INVALID_AUDIO",
 		"Audio key is required (max 500 characters) and duration must be positive.");
 
+	public static readonly Error ReevaluationReportRequired = Error.Conflict(
+		"SHADOWING_ATTEMPT.REEVALUATION_REPORT_REQUIRED",
+		"Curator re-evaluation is only allowed when an active learner re-evaluation report exists.");
+
 	public static readonly Error NotEnoughSkipped = Error.Conflict(
 		"SHADOWING_ATTEMPT.NOT_ENOUGH_SKIPPED",
 		"The host can cancel a member's attempt only when skipped lines reach at least half of the member's lines.");

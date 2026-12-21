@@ -107,6 +107,9 @@ internal sealed class SubmitIssueHandler : IRequestHandler<SubmitIssueCommand, R
 			if (isPersonalVideo && video!.LearnerId != userId)
 				return Result.Failure<SubmitIssueResponse>(ReportErrors.TargetNotFound);
 
+			if (isPersonalVideo && _systemClock.UtcNow > video!.UpdatedAt.AddDays(1))
+				return Result.Failure<SubmitIssueResponse>(IssueDetailErrors.PersonalVideoReportWindowExpired);
+
 			if (isOov)
 			{
 				var selectedText = CurationContextHelper.ExtractOovText(seg.Text, startCharIndex, endCharIndex);
@@ -135,6 +138,9 @@ internal sealed class SubmitIssueHandler : IRequestHandler<SubmitIssueCommand, R
 			if (isPersonalVideo && video!.LearnerId != userId)
 				return Result.Failure<SubmitIssueResponse>(ReportErrors.TargetNotFound);
 
+			if (isPersonalVideo && _systemClock.UtcNow > video!.UpdatedAt.AddDays(1))
+				return Result.Failure<SubmitIssueResponse>(IssueDetailErrors.PersonalVideoReportWindowExpired);
+
 			if (isPersonalVideo)
 			{
 				effectiveThreshold = 1;
@@ -158,6 +164,14 @@ internal sealed class SubmitIssueHandler : IRequestHandler<SubmitIssueCommand, R
 				attemptCtx.Assessments.Any(a => a.Type == ShadowingAssessmentType.CuratorReevaluation))
 			{
 				return Result.Failure<SubmitIssueResponse>(IssueDetailErrors.ShadowingAlreadyReevaluated);
+			}
+
+			var latestAssessment = attemptCtx.Assessments
+				.OrderByDescending(a => a.CreatedAt)
+				.First();
+			if (_systemClock.UtcNow > latestAssessment.CreatedAt.AddDays(1))
+			{
+				return Result.Failure<SubmitIssueResponse>(IssueDetailErrors.ShadowingReevaluationWindowExpired);
 			}
 
 			if (!attemptCtx.Lines.Any(l => !l.IsSkipped))
