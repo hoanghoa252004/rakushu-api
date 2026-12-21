@@ -299,7 +299,11 @@ internal sealed class RecordWatchHeartbeatHandler
 			return Result.Success(new RecordWatchHeartbeatResponseDto(
 				progress.Id.Value,
 				srsAdjustedDtos.Count,
-				srsAdjustedDtos));
+				srsAdjustedDtos,
+				progress.IsCompleted,
+				progress.CompletionRate,
+				progress.TotalWatchedSeconds,
+				progress.LastWatchedSecond));
 		}, cancellationToken);
 	}
 }
