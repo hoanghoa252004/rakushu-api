@@ -134,6 +134,7 @@ public static class PersistenceServiceCollectionExtensions
 		services.AddScoped<ICuratorAnalyticsQueryService, CuratorAnalyticsQueryService>();
 		services.AddScoped<IFinanceAnalyticsQueryService, FinanceAnalyticsQueryService>();
 		services.AddScoped<IAdminAnalyticsQueryService, AdminAnalyticsQueryService>();
+		services.AddScoped<IVideoRecommendationQueryService, VideoRecommendationQueryService>();
 
 		DefaultTypeMap.MatchNamesWithUnderscores = true;
 		services.AddScoped<IDbConnectionFactory, NpgsqlConnectionFactory>();

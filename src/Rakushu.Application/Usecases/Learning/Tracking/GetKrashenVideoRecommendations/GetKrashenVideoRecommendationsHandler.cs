@@ -1,244 +1,333 @@
 using MediatR;
 using Rakushu.Application.Abstractions.Infrastructure.Authentication;
+using Rakushu.Application.Abstractions.Infrastructure.Clock;
 using Rakushu.Application.Abstractions.Infrastructure.Storage;
+using Rakushu.Application.Abstractions.Persistence.Queries;
 using Rakushu.Domain.Common.Results;
 using Rakushu.Domain.Entities.Identity.User;
-using Rakushu.Domain.Entities.Learning.LearnerEncounteredLearningUnit;
-using Rakushu.Domain.Entities.Learning.LearnerVideoProgress;
-using Rakushu.Domain.Entities.Material.Video;
-using Rakushu.Domain.Entities.Material.Video.MediaAsset;
-using Rakushu.Domain.Entities.Srs.SavedItem;
 
 namespace Rakushu.Application.Usecases.Learning.Tracking.GetKrashenVideoRecommendations;
 
 internal sealed class GetKrashenVideoRecommendationsHandler
-	: IRequestHandler<GetKrashenVideoRecommendationsQuery, Result<IReadOnlyList<KrashenVideoRecommendationDto>>>
+	: IRequestHandler<GetKrashenVideoRecommendationsQuery, Result<VideoRecommendationsResponseDto>>
 {
-	private const double IdealKnownRatio = 0.825; // Krashen i+1 sweet spot: 80% - 85% known
-	private const int MaxComprehensibilityScore = 99;
-	private const int FullReviewComprehensibilityScore = 75;
-	private const int MinEffectiveEncounterCountForKnown = 3;
-	private const int MinSrsRepetitionsForKnown = 2;
-	private const int MinSrsIntervalDaysForKnown = 6;
-
-	private readonly ILearnerEncounteredLearningUnitRepository _encounterRepository;
-	private readonly ILearnerVideoProgressRepository _progressRepository;
-	private readonly ISavedItemRepository _savedItemRepository;
-	private readonly IUserRepository _userRepository;
-	private readonly ICurrentUserContext _currentUserContext;
+	private readonly IVideoRecommendationQueryService _queryService;
 	private readonly IStorageService _storageService;
+	private readonly ICurrentUserContext _currentUserContext;
+	private readonly ISystemClock _systemClock;
 
 	public GetKrashenVideoRecommendationsHandler(
-		ILearnerEncounteredLearningUnitRepository encounterRepository,
-		ILearnerVideoProgressRepository progressRepository,
-		ISavedItemRepository savedItemRepository,
-		IUserRepository userRepository,
+		IVideoRecommendationQueryService queryService,
+		IStorageService storageService,
 		ICurrentUserContext currentUserContext,
-		IStorageService storageService)
+		ISystemClock systemClock)
 	{
-		_encounterRepository = encounterRepository;
-		_progressRepository = progressRepository;
-		_savedItemRepository = savedItemRepository;
-		_userRepository = userRepository;
-		_currentUserContext = currentUserContext;
+		_queryService = queryService;
 		_storageService = storageService;
+		_currentUserContext = currentUserContext;
+		_systemClock = systemClock;
 	}
 
-	public async Task<Result<IReadOnlyList<KrashenVideoRecommendationDto>>> Handle(
+	public async Task<Result<VideoRecommendationsResponseDto>> Handle(
 		GetKrashenVideoRecommendationsQuery request,
 		CancellationToken cancellationToken)
 	{
 		var userId = _currentUserContext.UserId;
 		if (userId is null)
 		{
-			return Result.Failure<IReadOnlyList<KrashenVideoRecommendationDto>>(UserErrors.NotFound);
+			return Result.Failure<VideoRecommendationsResponseDto>(UserErrors.NotFound);
 		}
 
-		int limit = Math.Clamp(request.Limit, 1, 20);
+		string normalizedMode = string.Equals(
+			request.Mode,
+			VideoRecommendationConstants.ModeInterest,
+			StringComparison.OrdinalIgnoreCase)
+			? VideoRecommendationConstants.ModeInterest
+			: VideoRecommendationConstants.ModeAbility;
 
-		var readyVideos = await _encounterRepository.GetReadyVideosWithLearningUnitsAsync(cancellationToken);
-		if (readyVideos.Count == 0)
+		var excludedIds = BuildExcludedVideoIds(request.ExcludeVideoId, request.ExcludeVideoIds);
+
+		// 1. Evaluate learner's Known Vocabulary (Immersion 5+2, SRS Known, Failure + Passive Recovery, Polysemy)
+		var encounters = await _queryService.GetUserEncounterAggregatesAsync(userId, cancellationToken);
+		var savedItemReviews = await _queryService.GetUserSavedItemLatestReviewsAsync(userId, cancellationToken);
+
+		var failedMeaningCutoffs = savedItemReviews
+			.Where(s => s.IsActive
+				&& s.LatestQuality is < VideoRecommendationConstants.MinSrsQualityForKnown
+				&& s.LatestReviewedAt.HasValue)
+			.GroupBy(s => s.KnowledgeMeaningId)
+			.ToDictionary(
+				g => g.Key,
+				g => g.OrderByDescending(x => x.LatestReviewedAt!.Value).First().LatestReviewedAt!.Value);
+
+		var recoveryEncounters = failedMeaningCutoffs.Count > 0
+			? await _queryService.GetPostFailureEncounterAggregatesAsync(userId, failedMeaningCutoffs, cancellationToken)
+			: [];
+
+		var knownResult = LearnerKnownVocabularyEvaluator.Evaluate(
+			encounters,
+			savedItemReviews,
+			recoveryEncounters);
+
+		int globalKnownCount = knownResult.KnownUnitIds.Count;
+		bool hasEnoughLearningData = globalKnownCount >= VideoRecommendationConstants.MinKnownVocabularyForRecommendation;
+		var interestPriorities = await _queryService.GetUserInterestPrioritiesAsync(userId, cancellationToken);
+		bool hasInterests = interestPriorities.Count > 0;
+
+		string recommendationStrategy = ResolveStrategy(normalizedMode, hasInterests, hasEnoughLearningData);
+
+		// Cold Start short-circuit for mode=ability
+		if (normalizedMode == VideoRecommendationConstants.ModeAbility && !hasEnoughLearningData)
 		{
-			return Result.Success<IReadOnlyList<KrashenVideoRecommendationDto>>([]);
+			return Result.Success(new VideoRecommendationsResponseDto(
+				Mode: normalizedMode,
+				HasEnoughLearningData: false,
+				KnownVocabularyCount: globalKnownCount,
+				MinimumKnownVocabularyCount: VideoRecommendationConstants.MinKnownVocabularyForRecommendation,
+				CanCalculateScore: false,
+				Items: [],
+				HasInterests: hasInterests,
+				RecommendationStrategy: recommendationStrategy));
 		}
 
-		var encounteredRows = await _encounterRepository.GetByUserWithDetailsAsync(userId, cancellationToken);
-		var savedItems = await _savedItemRepository.GetUserItemsAsync(
-			userId,
-			page: 1,
-			pageSize: 1000,
-			cancellationToken: cancellationToken);
-		var progresses = await _progressRepository.GetByUserWithVideoDetailsAsync(userId, cancellationToken);
-		var completedVideoIds = progresses
-			.Where(p => p.IsCompleted)
-			.Select(p => p.VideoId.Value)
-			.ToHashSet();
+		// 2. Load completed videos and candidate curated videos (skip LearningUnits query during Cold Start)
+		var completedVideoIds = await _queryService.GetCompletedVideoIdsAsync(userId, cancellationToken);
+		var candidates = await _queryService.GetCandidateCuratedVideosAsync(
+			excludedIds,
+			includeVocabulary: hasEnoughLearningData,
+			cancellationToken);
 
-		// Known vocabulary pool:
-		// 1. Immersion: encountered effectively >= 3 times (summed across sentences for the same KnowledgeUnit)
-		// 2. SRS: active SavedItem that graduated past initial cramming/lapses (>= 2 consecutive SM-2 reps or >= 6d interval)
-		var knownByImmersion = encounteredRows
-			.GroupBy(e => e.KnowledgeUnitId.Value)
-			.Where(g => g.Sum(x => x.EncounterCount) >= MinEffectiveEncounterCountForKnown)
-			.Select(g => g.Key);
-
-		var knownBySrs = savedItems
-			.Where(s => s.IsActive && s.KnowledgeMeaning?.KnowledgeUnitId is not null)
-			.Where(s =>
-			{
-				var latestDetail = s.Schedule?.Details
-					.OrderByDescending(d => d.ReviewNumber)
-					.FirstOrDefault();
-				return latestDetail is not null
-					&& latestDetail.Quality >= 3
-					&& (latestDetail.Repetitions >= MinSrsRepetitionsForKnown
-						|| latestDetail.IntervalDays >= MinSrsIntervalDaysForKnown);
-			})
-			.Select(s => s.KnowledgeMeaning.KnowledgeUnitId.Value);
-
-		var knownKnowledgeUnitIds = knownByImmersion
-			.Concat(knownBySrs)
-			.ToHashSet();
-
-		// Cold-start guard (Option A): Krashen i+1 requires at least 1 known vocabulary unit
-		// (encountered >= 3 times or graduated in SRS); brand-new learners receive empty list
-		// so UI does not show misleading "0% known / 15% match" cards.
-		if (knownKnowledgeUnitIds.Count == 0)
+		if (recommendationStrategy == VideoRecommendationConstants.StrategyDiscovery)
 		{
-			return Result.Success<IReadOnlyList<KrashenVideoRecommendationDto>>([]);
+			var discoverySelected = ColdStartDiscoverySelector.Select(
+				candidates,
+				completedVideoIds,
+				userId.Value,
+				_systemClock.UtcNow,
+				request.Limit);
+
+			var discoveryItems = new List<KrashenVideoRecommendationDto>(discoverySelected.Count);
+			foreach (var video in discoverySelected)
+			{
+				string? thumbnailUrl = await ResolveThumbnailUrlAsync(video.ThumbnailStorageKey, cancellationToken);
+				double durationSecs = Math.Round(video.Duration.TotalSeconds, 2);
+
+				discoveryItems.Add(new KrashenVideoRecommendationDto(
+					VideoId: video.VideoId,
+					Title: video.Title,
+					ThumbnailUrl: thumbnailUrl,
+					DurationSeconds: durationSecs,
+					DurationFormatted: VideoTrackingHelper.FormatDuration(durationSecs),
+					CategoryName: video.CategoryName,
+					SeriesTitle: video.SeriesTitle,
+					TotalVocabularyCount: null,
+					KnownVocabularyCount: null,
+					NewVocabularyCount: null,
+					KnownRatio: null,
+					ComprehensibilityScore: null,
+					DifficultyLabel: null,
+					RecommendationReason: VideoRecommendationConstants.DiscoveryRecommendationReason,
+					IsCompleted: completedVideoIds.Contains(video.VideoId),
+					MatchesUserInterest: false));
+			}
+
+			return Result.Success(new VideoRecommendationsResponseDto(
+				Mode: normalizedMode,
+				HasEnoughLearningData: false,
+				KnownVocabularyCount: globalKnownCount,
+				MinimumKnownVocabularyCount: VideoRecommendationConstants.MinKnownVocabularyForRecommendation,
+				CanCalculateScore: false,
+				Items: discoveryItems,
+				HasInterests: false,
+				RecommendationStrategy: recommendationStrategy));
 		}
 
-		var user = await _userRepository.GetProfileByIdAsync(userId, cancellationToken);
-		var interestCategoryIds = user?.Profile?.Interests
-			.Select(i => i.ContentCategoryId)
-			.ToHashSet() ?? [];
+		bool useAbilityPipeline = normalizedMode == VideoRecommendationConstants.ModeAbility
+			|| recommendationStrategy == VideoRecommendationConstants.StrategyAbility;
 
-		var candidates = new List<(KrashenVideoRecommendationDto Dto, bool IsAlreadyCompleted, bool MatchesInterest)>();
+		var scoredCandidates = new List<ScoredVideoCandidate>(candidates.Count);
 
-		foreach (var video in readyVideos)
+		foreach (var video in candidates)
 		{
-			if (request.ExcludeVideoId.HasValue && video.Id.Value == request.ExcludeVideoId.Value)
+			bool isCompleted = completedVideoIds.Contains(video.VideoId);
+			bool hasInterest = interestPriorities.TryGetValue(video.ContentCategoryId, out int interestPriority);
+			if (!hasInterest)
 			{
-				continue;
+				interestPriority = int.MaxValue;
 			}
 
-			if (video.SourceType != VideoSource.Curated
-				|| video.Status != VideoStatus.Ready
-				|| (video.Series is not null && !video.Series.IsActive))
+			var vocabEval = LearnerKnownVocabularyEvaluator.EvaluateVideoVocabulary(
+				video.VocabPairs,
+				knownResult.KnownMeaningIds);
+
+			if (useAbilityPipeline)
 			{
-				continue;
-			}
-
-			var distinctVideoUnitIds = video.Transcript?.TranscriptSegments
-				.SelectMany(ts => ts.LearningUnits)
-				.Where(lu => lu.KnowledgeMeaning?.KnowledgeUnitId is not null)
-				.Select(lu => lu.KnowledgeMeaning.KnowledgeUnitId.Value)
-				.Distinct()
-				.ToList() ?? [];
-
-			int totalVocab = distinctVideoUnitIds.Count;
-			if (totalVocab == 0)
-			{
-				continue;
-			}
-
-			int knownCount = distinctVideoUnitIds.Count(uid => knownKnowledgeUnitIds.Contains(uid));
-			if (knownCount == 0)
-			{
-				continue;
-			}
-
-			int newCount = Math.Max(0, totalVocab - knownCount);
-			double knownRatio = Math.Round((double)knownCount / totalVocab, 4);
-
-			// Two-sided piecewise linear score around Krashen i+1 peak (0% -> 99% at 82.5% -> 75% at 100%)
-			int comprehensibilityScore = CalculateComprehensibilityScore(knownRatio);
-
-			string difficultyLabel;
-			string reason;
-
-			if (knownRatio >= 0.70 && knownRatio <= 0.92)
-			{
-				difficultyLabel = "Ideal";
-				reason = $"{knownCount} từ quen thuộc giúp luyện phản xạ nghe tự nhiên • {newCount} từ mới lý tưởng để nâng trình (Krashen i+1)";
-			}
-			else if (knownRatio < 0.70)
-			{
-				difficultyLabel = "Challenging";
-				reason = $"{newCount}/{totalVocab} từ mới ({Math.Round((1.0 - knownRatio) * 100)}%) — Thử thách mở rộng vốn từ chuyên sâu";
-			}
-			else
-			{
-				difficultyLabel = "Review";
-				reason = $"Đã nắm {knownCount}/{totalVocab} từ ({Math.Round(knownRatio * 100)}%) — Phù hợp nghe thư giãn & củng cố tốc độ phản xạ";
-			}
-
-			string? thumbnailUrl = null;
-			var thumbAsset = video.MediaAssets
-				.FirstOrDefault(a => a.AssetType == MediaAssetType.Thumbnail && !string.IsNullOrEmpty(a.StorageKey));
-			if (thumbAsset?.StorageKey is not null)
-			{
-				if (thumbAsset.StorageKey.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-					|| thumbAsset.StorageKey.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+				if (vocabEval.TotalVocabularyCount == 0 || vocabEval.KnownVocabularyCount == 0)
 				{
-					thumbnailUrl = thumbAsset.StorageKey;
-				}
-				else
-				{
-					try
-					{
-						thumbnailUrl = await _storageService.CreatePresignedReadUrlAsync(thumbAsset.StorageKey, cancellationToken);
-					}
-					catch
-					{
-						thumbnailUrl = null;
-					}
+					continue;
 				}
 			}
 
-			double durationSecs = video.Duration.TotalSeconds;
-			bool isCompleted = completedVideoIds.Contains(video.Id.Value);
-			bool matchesInterest = interestCategoryIds.Contains(video.ContentCategoryId);
+			bool canScoreItem = hasEnoughLearningData && vocabEval.TotalVocabularyCount > 0;
+			int? totalVocab = canScoreItem ? vocabEval.TotalVocabularyCount : null;
+			int? knownVocab = canScoreItem ? vocabEval.KnownVocabularyCount : null;
+			int? newVocab = canScoreItem ? vocabEval.NewVocabularyCount : null;
+			double? knownRatio = canScoreItem
+				? Math.Round((double)vocabEval.KnownVocabularyCount / vocabEval.TotalVocabularyCount, 4)
+				: null;
+			int? comprehensibilityScore = canScoreItem
+				? KrashenScoringCalculator.CalculateComprehensibilityScore(
+					(double)vocabEval.KnownVocabularyCount / vocabEval.TotalVocabularyCount)
+				: null;
+			string? difficultyLabel = canScoreItem
+				? KrashenScoringCalculator.ClassifyDifficulty(
+					(double)vocabEval.KnownVocabularyCount / vocabEval.TotalVocabularyCount)
+				: null;
+			int rankingScore = comprehensibilityScore.HasValue
+				? KrashenScoringCalculator.CalculateRankingScore(comprehensibilityScore.Value, hasInterest)
+				: 0;
 
-			var dto = new KrashenVideoRecommendationDto(
-				video.Id.Value,
-				video.Title,
-				thumbnailUrl,
-				Math.Round(durationSecs, 2),
-				VideoTrackingHelper.FormatDuration(durationSecs),
-				video.ContentCategory?.Name,
-				video.Series?.Name,
-				totalVocab,
-				knownCount,
-				newCount,
-				knownRatio,
-				comprehensibilityScore,
+			string reason = KrashenScoringCalculator.BuildRecommendationReason(
 				difficultyLabel,
-				reason);
+				knownVocab,
+				totalVocab,
+				newVocab,
+				hasInterest,
+				canScoreItem,
+				video.CategoryName);
 
-			candidates.Add((dto, isCompleted, matchesInterest));
+			scoredCandidates.Add(new ScoredVideoCandidate(
+				Video: video,
+				IsCompleted: isCompleted,
+				MatchesUserInterest: hasInterest,
+				InterestPriority: interestPriority,
+				TotalVocabularyCount: totalVocab,
+				KnownVocabularyCount: knownVocab,
+				NewVocabularyCount: newVocab,
+				KnownRatio: knownRatio,
+				ComprehensibilityScore: comprehensibilityScore,
+				DifficultyLabel: difficultyLabel,
+				RankingScore: rankingScore,
+				RecommendationReason: reason));
 		}
 
-		var ordered = candidates
-			.OrderBy(c => c.IsAlreadyCompleted ? 1 : 0)
-			.ThenByDescending(c => c.Dto.DifficultyLabel == "Ideal" ? 1 : 0)
-			.ThenByDescending(c => c.Dto.ComprehensibilityScore + (c.MatchesInterest ? 5 : 0))
-			.Take(limit)
-			.Select(c => c.Dto)
-			.ToList();
+		// 3. Rank by strategy, deduplicate by VideoId, and take limit
+		var selected = !useAbilityPipeline
+			? InterestRecommendationSelector.Select(scoredCandidates, request.Limit)
+			: scoredCandidates
+				.OrderBy(c => c.IsCompleted)
+				.ThenByDescending(c => c.DifficultyLabel == "Ideal")
+				.ThenByDescending(c => c.RankingScore)
+				.ThenByDescending(c => c.ComprehensibilityScore ?? 0)
+				.ThenByDescending(c => c.KnownRatio ?? 0)
+				.ThenBy(c => c.Video.SortOrder)
+				.ThenByDescending(c => c.Video.CreatedAt)
+				.DistinctBy(c => c.Video.VideoId)
+				.Take(request.Limit)
+				.ToList();
 
-		return Result.Success<IReadOnlyList<KrashenVideoRecommendationDto>>(ordered);
+		// 4. Generate presigned thumbnail URLs ONLY for the final selected videos
+		var items = new List<KrashenVideoRecommendationDto>(selected.Count);
+		foreach (var item in selected)
+		{
+			string? thumbnailUrl = await ResolveThumbnailUrlAsync(item.Video.ThumbnailStorageKey, cancellationToken);
+			double durationSecs = Math.Round(item.Video.Duration.TotalSeconds, 2);
+
+			items.Add(new KrashenVideoRecommendationDto(
+				VideoId: item.Video.VideoId,
+				Title: item.Video.Title,
+				ThumbnailUrl: thumbnailUrl,
+				DurationSeconds: durationSecs,
+				DurationFormatted: VideoTrackingHelper.FormatDuration(durationSecs),
+				CategoryName: item.Video.CategoryName,
+				SeriesTitle: item.Video.SeriesTitle,
+				TotalVocabularyCount: item.TotalVocabularyCount,
+				KnownVocabularyCount: item.KnownVocabularyCount,
+				NewVocabularyCount: item.NewVocabularyCount,
+				KnownRatio: item.KnownRatio,
+				ComprehensibilityScore: item.ComprehensibilityScore,
+				DifficultyLabel: item.DifficultyLabel,
+				RecommendationReason: item.RecommendationReason,
+				IsCompleted: item.IsCompleted,
+				MatchesUserInterest: item.MatchesUserInterest));
+		}
+
+		return Result.Success(new VideoRecommendationsResponseDto(
+			Mode: normalizedMode,
+			HasEnoughLearningData: hasEnoughLearningData,
+			KnownVocabularyCount: globalKnownCount,
+			MinimumKnownVocabularyCount: VideoRecommendationConstants.MinKnownVocabularyForRecommendation,
+			CanCalculateScore: hasEnoughLearningData,
+			Items: items,
+			HasInterests: hasInterests,
+			RecommendationStrategy: recommendationStrategy));
 	}
 
-	private static int CalculateComprehensibilityScore(double knownRatio)
+	private static string ResolveStrategy(
+		string normalizedMode,
+		bool hasInterests,
+		bool hasEnoughLearningData)
 	{
-		double clampedRatio = Math.Clamp(knownRatio, 0.0, 1.0);
-		double rawScore = clampedRatio <= IdealKnownRatio
-			? (clampedRatio / IdealKnownRatio) * MaxComprehensibilityScore
-			: MaxComprehensibilityScore
-				- ((clampedRatio - IdealKnownRatio) / (1.0 - IdealKnownRatio))
-				* (MaxComprehensibilityScore - FullReviewComprehensibilityScore);
+		if (normalizedMode == VideoRecommendationConstants.ModeAbility)
+		{
+			return VideoRecommendationConstants.StrategyAbility;
+		}
 
-		return (int)Math.Clamp(Math.Round(rawScore), 0, MaxComprehensibilityScore);
+		return (hasInterests, hasEnoughLearningData) switch
+		{
+			(false, false) => VideoRecommendationConstants.StrategyDiscovery,
+			(true, false) => VideoRecommendationConstants.StrategyInterest,
+			(false, true) => VideoRecommendationConstants.StrategyAbility,
+			(true, true) => VideoRecommendationConstants.StrategyHybrid
+		};
+	}
+
+	private static HashSet<Guid> BuildExcludedVideoIds(
+		Guid? excludeVideoId,
+		IReadOnlyList<Guid>? excludeVideoIds)
+	{
+		var set = new HashSet<Guid>();
+		if (excludeVideoId.HasValue && excludeVideoId.Value != Guid.Empty)
+		{
+			set.Add(excludeVideoId.Value);
+		}
+
+		if (excludeVideoIds is not null)
+		{
+			foreach (var id in excludeVideoIds)
+			{
+				if (id != Guid.Empty)
+				{
+					set.Add(id);
+				}
+			}
+		}
+
+		return set;
+	}
+
+	private async Task<string?> ResolveThumbnailUrlAsync(
+		string? storageKey,
+		CancellationToken cancellationToken)
+	{
+		if (string.IsNullOrWhiteSpace(storageKey))
+		{
+			return null;
+		}
+
+		if (storageKey.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+			|| storageKey.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+		{
+			return storageKey;
+		}
+
+		try
+		{
+			return await _storageService.CreatePresignedReadUrlAsync(storageKey, cancellationToken);
+		}
+		catch
+		{
+			return null;
+		}
 	}
 }
