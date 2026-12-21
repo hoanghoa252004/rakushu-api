@@ -11,7 +11,7 @@ namespace Rakushu.Worker.Jobs.Video.Transcript.ImportTranscript;
 public sealed class ImportTranscriptWorker(IServiceScopeFactory scopeFactory, ILogger<ImportTranscriptWorker> logger) : BackgroundService
 {
 	private static readonly TimeSpan Interval =
-		TimeSpan.FromSeconds(10);
+		TimeSpan.FromSeconds(5);
 
 	protected override async Task ExecuteAsync(
 		CancellationToken stoppingToken)

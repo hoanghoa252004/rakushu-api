@@ -96,7 +96,7 @@ internal sealed class GenerateShadowingMaterialsHandler(
 			}
 
 			if (current is not null && current.SpeakerId == speakerId
-				&& s.StartTime - current.End <= TimeSpan.FromSeconds(1))
+				&& s.StartTime - current.End <= TimeSpan.FromSeconds(2))
 			{
 				current.SegmentIds.Add(s.Id);
 				var merged = current with { Text = current.Text + s.Text, End = s.EndTime };

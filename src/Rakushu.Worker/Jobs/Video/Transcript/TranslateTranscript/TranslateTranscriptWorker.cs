@@ -11,7 +11,7 @@ namespace Rakushu.Worker.Jobs.Video.Transcript.TranslateTranscript;
 public sealed class TranslateTranscriptWorker(IServiceScopeFactory scopeFactory, ILogger<TranslateTranscriptWorker> logger) : BackgroundService
 {
 	private static readonly TimeSpan Interval =
-		TimeSpan.FromSeconds(10);
+		TimeSpan.FromSeconds(5);
 
 	protected override async Task ExecuteAsync(
 		CancellationToken stoppingToken)

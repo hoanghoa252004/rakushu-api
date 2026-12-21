@@ -8,7 +8,7 @@ public sealed class VideoModerationWorker(
 	ILogger<VideoModerationWorker> logger) : BackgroundService
 {
 	private const int BatchSize = 10;
-	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
+	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
 
 	protected override async Task ExecuteAsync(CancellationToken stoppingToken)
 	{

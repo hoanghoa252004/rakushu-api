@@ -8,7 +8,7 @@ public sealed class ShadowingMaterialProcessingWorker(
 	ILogger<ShadowingMaterialProcessingWorker> logger) : BackgroundService
 {
 	private const int BatchSize = 3;
-	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
+	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
 
 	protected override async Task ExecuteAsync(CancellationToken stoppingToken)
 	{

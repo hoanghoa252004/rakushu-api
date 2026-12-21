@@ -13,7 +13,7 @@ namespace Rakushu.Worker.Jobs.Subscription;
 public sealed class SubscriptionTrackingWorker(IServiceScopeFactory scopeFactory, ILogger<SubscriptionTrackingWorker> logger)
 	: BackgroundService
 {
-	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
+	private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
 
 	protected override async Task ExecuteAsync(
 		CancellationToken stoppingToken)

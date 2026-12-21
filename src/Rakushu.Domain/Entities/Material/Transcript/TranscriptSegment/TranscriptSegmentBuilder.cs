@@ -10,10 +10,10 @@ namespace Rakushu.Domain.Entities.Material.Transcript.TranscriptSegment;
 public sealed class TranscriptSegmentBuilder
 {
 	private static readonly TimeSpan MaxPause =
-		TimeSpan.FromMilliseconds(700);
+		TimeSpan.FromSeconds(1);
 
 	private static readonly TimeSpan TargetMinDuration =
-		TimeSpan.FromSeconds(2);
+		TimeSpan.FromSeconds(3);
 
 	private static readonly TimeSpan TargetMaxDuration =
 		TimeSpan.FromSeconds(8);

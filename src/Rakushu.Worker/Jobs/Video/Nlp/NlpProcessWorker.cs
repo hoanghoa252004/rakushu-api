@@ -13,7 +13,7 @@ public sealed class NlpProcessWorker(
 	ILogger<NlpProcessWorker> logger) : BackgroundService
 {
 	private static readonly TimeSpan Interval =
-		TimeSpan.FromSeconds(10);
+		TimeSpan.FromSeconds(5);
 
 	protected override async Task ExecuteAsync(
 		CancellationToken stoppingToken)
