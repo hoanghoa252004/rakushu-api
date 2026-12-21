@@ -95,7 +95,8 @@ internal sealed class GetKrashenVideoRecommendationsHandler
 		var candidates = await _queryService.GetCandidateCuratedVideosAsync(
 			excludedIds,
 			includeVocabulary: hasEnoughLearningData,
-			cancellationToken);
+			cancellationToken,
+			excludeSeriesId: request.ExcludeSeriesId);
 
 		if (recommendationStrategy == VideoRecommendationConstants.StrategyDiscovery)
 		{

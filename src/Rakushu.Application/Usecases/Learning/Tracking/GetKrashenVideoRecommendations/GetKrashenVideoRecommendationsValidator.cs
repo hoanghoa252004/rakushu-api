@@ -16,11 +16,17 @@ public sealed class GetKrashenVideoRecommendationsValidator
 			.InclusiveBetween(1, 20);
 
 		RuleFor(x => x.ExcludeVideoId)
-			.NotEmpty()
+			.Must(id => id != Guid.Empty)
+			.WithMessage("ExcludeVideoId must not be an empty GUID.")
 			.When(x => x.ExcludeVideoId.HasValue);
 
 		RuleForEach(x => x.ExcludeVideoIds)
 			.NotEmpty()
 			.When(x => x.ExcludeVideoIds is not null);
+
+		RuleFor(x => x.ExcludeSeriesId)
+			.Must(id => id != Guid.Empty)
+			.WithMessage("ExcludeSeriesId must not be an empty GUID.")
+			.When(x => x.ExcludeSeriesId.HasValue);
 	}
 }
