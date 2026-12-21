@@ -19,7 +19,11 @@ public sealed record SrsAdjustedItemDto(
 public sealed record RecordWatchHeartbeatResponseDto(
 	Guid Id,
 	int SrsAdjustedItemsCount,
-	IReadOnlyList<SrsAdjustedItemDto> SrsAdjustedItems);
+	IReadOnlyList<SrsAdjustedItemDto> SrsAdjustedItems,
+	bool IsCompleted = false,
+	double CompletionRate = 0,
+	double TotalWatchedSeconds = 0,
+	double LastWatchedSecond = 0);
 
 public sealed record VideoWatchProgressDto(
 	Guid VideoId,
